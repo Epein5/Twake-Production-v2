@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a CNN sees</title>
+<style>
+  html, body { margin: 0; background: #05060d; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; transform-origin: 0 0;
+           font-family: 'Inter', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  canvas { position: absolute; left: 0; top: 0; }
+  .t { position: absolute; opacity: 0; }
+  b { font-weight: inherit; color: var(--accent); }
+
+  /* Everything stays inside the area that TikTok and Instagram leave clear of their own buttons. */
+  .caption { left: 70px; width: 940px; top: 250px; text-align: center; text-wrap: balance;
+             font-family: 'Inter Display', 'Inter', sans-serif; font-size: 66px; line-height: 1.16; font-weight: 700; letter-spacing: -.022em; }
+  .caption.hook { top: 262px; font-size: 112px; line-height: 1.04; letter-spacing: -.035em; }
+  .finds { right: 84px; top: 556px; text-align: right; white-space: nowrap; }
+  .finds small { display: block; font-family: 'JetBrains Mono', monospace; font-size: 22px; letter-spacing: .18em; color: var(--accent); margin-bottom: 6px; }
+  .finds span { font-size: 42px; font-weight: 600; letter-spacing: -.015em; }
+  #fade { position: absolute; inset: 0; background: #05060d; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div id="fade"></div>
+</div>
+<script src="video.js"></script>
+</body>
+</html>
