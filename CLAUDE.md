@@ -8,3 +8,10 @@
 - Keep text and key visuals clear of the areas those apps cover with their own buttons: the top 220 px, the bottom 420 px, and the right 120 px in the lower half.
 - Each video lives in `videos/<name>/`, with an `index.html` that defines `window.renderAt(t)` and `window.DURATION`. From `videos/`, `node render.js <name>` writes `videos/<name>/out/<name>.mp4`.
 - Use `videos/cnn-kernel` as the reference for layout and look. `videos/svm-kernel` is an older landscape video and declares its own size.
+
+## Supabase
+
+- This repo has its own Supabase project, reached with `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the environment. Never print, log or commit those values.
+- Do not use the Supabase connector for this repo. It is signed in to an unrelated account, so anything done through it lands in the wrong project.
+- Change the database structure only by adding a new file to `supabase/migrations/`. Supabase's GitHub integration applies new migrations, and the buckets declared in `supabase/config.toml`, on every push to `main`.
+- Every finished video is stored there: the MP4 in the private `videos` bucket, and one row in `public.videos`.
