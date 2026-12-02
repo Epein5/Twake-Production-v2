@@ -1,6 +1,6 @@
 # Supabase's GitHub integration reads this folder. On every push to main it applies
 # new files in migrations/ and creates the storage buckets declared below.
-project_id = "twake-production-v2"
+project_id = "content"
 
 # Rendered MP4 files. Private: only the project's secret key can read or write.
 [storage.buckets.videos]
