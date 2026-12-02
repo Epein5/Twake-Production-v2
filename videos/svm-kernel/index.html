@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Kernel Trick</title>
+<style>
+  :root { --ink: #EEF1FA; --dim: rgba(238, 241, 250, .56); --a: #FF7A59; --b: #4CC9F0; --accent: #FFD166; --bg: #0A0F1E; }
+  html, body { margin: 0; background: var(--bg); overflow: hidden; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0;
+           font-family: 'Inter', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  canvas { position: absolute; left: 0; top: 0; }
+  .t { position: absolute; opacity: 0; white-space: nowrap; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  b { font-weight: 600; color: var(--accent); }
+
+  .caption { left: 260px; width: 1400px; bottom: 76px; text-align: center; white-space: normal; text-wrap: balance;
+             font-size: 46px; line-height: 1.28; font-weight: 500; letter-spacing: -.012em; }
+  .chapter { left: 96px; top: 66px; font-size: 26px; font-weight: 500; letter-spacing: -.005em; }
+  .chapter span { font-family: 'JetBrains Mono', monospace; font-size: 20px; color: var(--accent); margin-right: 16px; letter-spacing: .06em; }
+  .brand { right: 96px; top: 70px; font-family: 'JetBrains Mono', monospace; font-size: 18px; letter-spacing: .16em; color: var(--dim); }
+
+  .title { left: 0; width: 1920px; top: 562px; text-align: center; font-family: 'Inter Display', 'Inter', sans-serif;
+           font-size: 136px; font-weight: 700; letter-spacing: -.035em; }
+  .subtitle { left: 0; width: 1920px; top: 748px; text-align: center; font-size: 40px; color: var(--dim); font-weight: 400; }
+
+  .note { font-size: 28px; font-weight: 500; }
+  .legend { color: var(--accent); display: flex; align-items: center; }
+  .legend i { font-style: normal; display: inline-block; }
+  .legend .arrow { width: 52px; font-size: 34px; line-height: 28px; }
+  .legend .ring { width: 20px; height: 20px; margin: 0 24px 0 8px; border: 3.5px solid var(--accent); border-radius: 50%; box-sizing: border-box; }
+  .pill { padding: 16px 28px; border: 1.5px solid rgba(238, 241, 250, .22); border-radius: 16px; background: rgba(238, 241, 250, .04);
+          font-family: 'JetBrains Mono', monospace; font-size: 36px; }
+  .pill i { font-style: normal; color: var(--accent); }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 20px; letter-spacing: .16em; color: var(--accent); }
+  .counter { left: 0; width: 1920px; top: 236px; text-align: center; font-family: 'Inter Display', 'Inter', sans-serif;
+             font-size: 200px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .center { left: 0; width: 1920px; text-align: center; }
+  .big { font-size: 38px; font-weight: 600; letter-spacing: -.01em; }
+  .sub { font-size: 24px; color: var(--dim); }
+
+  .card { width: 780px; height: 540px; border: 1.5px solid rgba(238, 241, 250, .16); border-radius: 28px; background: rgba(238, 241, 250, .035); }
+  .row { font-family: 'JetBrains Mono', monospace; font-size: 42px; }
+  .row em { font-style: normal; color: var(--accent); }
+  .row small { font-size: 26px; color: rgba(238, 241, 250, .62); margin-left: 22px; }
+  .result { font-family: 'JetBrains Mono', monospace; font-size: 96px; font-weight: 700; color: var(--accent); transform-origin: 0 50%; }
+  .result span { color: var(--dim); font-weight: 400; }
+  .equals { width: 84px; height: 84px; line-height: 78px; text-align: center; box-sizing: border-box; border: 2.5px solid var(--accent); border-radius: 50%;
+            background: var(--bg); font-family: 'JetBrains Mono', monospace; font-size: 52px; font-weight: 700; color: var(--accent); }
+  .formula { font-family: 'JetBrains Mono', monospace; font-size: 44px; }
+  .formula sup { font-size: .62em; vertical-align: .62em; line-height: 0; }
+  #fade { position: absolute; inset: 0; background: var(--bg); opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1920" height="1080"></canvas>
+  <div id="fade"></div>
+</div>
+<script src="data.js"></script>
+<script src="video.js"></script>
+</body>
+</html>
