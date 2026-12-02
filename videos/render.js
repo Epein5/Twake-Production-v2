@@ -6,8 +6,8 @@
    node render.js cnn-kernel --query theme=ember   extra URL parameters for the page
    node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, 10M)
 
-   A video folder holds an index.html that defines window.renderAt(t) and window.DURATION,
-   plus window.SIZE = [width, height] unless it is 1920x1080.
+   A video folder holds an index.html that defines window.renderAt(t) and window.DURATION.
+   Videos are vertical 1080x1920 unless the page sets window.SIZE = [width, height].
 */
 const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
@@ -43,8 +43,8 @@ async function shoot(page, t, file) {
 
 (async () => {
   const browser = await chromium.launch();
-  const probe = await openPage(browser, [1920, 1080]);
-  const { size, duration } = await probe.evaluate(() => ({ size: window.SIZE || [1920, 1080], duration: window.DURATION }));
+  const probe = await openPage(browser, [1080, 1920]);
+  const { size, duration } = await probe.evaluate(() => ({ size: window.SIZE || [1080, 1920], duration: window.DURATION }));
   await probe.close();
 
   if (opt('stills')) {

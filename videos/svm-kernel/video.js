@@ -1,5 +1,5 @@
 /* The Kernel Trick: a 120-second explainer.
-   Every frame is a pure function of the time t (seconds), so render.js can step through it
+   Every frame is a pure function of the time t (seconds), so ../render.js can step through it
    frame by frame, and opening index.html in a browser simply plays it (add ?t=48 for a still). */
 (() => {
 'use strict';
@@ -570,6 +570,7 @@ function renderAt(time) {
 }
 
 window.DURATION = DURATION;
+window.SIZE = [W, H];
 window.renderAt = renderAt;
 const query = new URLSearchParams(location.search);
 if (query.has('render')) renderAt(0);
