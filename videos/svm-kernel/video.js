@@ -460,11 +460,11 @@ const CAPTIONS = [
   [101.8, 105.8, 'Same number. The lift never has to happen.'],
   [106.6, 113.0, 'The popular <b>RBF kernel</b> stands in for a lift into infinitely many dimensions.'],
   [113.4, 119.4, 'Straight lines, in a space you never have to visit.'],
-].map(([a, b, html]) => ({ a, b, el: mk('caption', html) }));
+].map(([a, b, html]) => ({ a, b, html, el: mk('caption', html) }));
 
 const CHAPTERS = [[6, 26, '01', 'The widest gap'], [26, 38, '02', 'The problem'], [38, 72, '03', 'The lift'],
   [72, 79.2, '04', 'The catch'], [79.2, 106, '05', 'The trick'], [106, 119.4, '06', 'The payoff'],
-].map(([a, b, n, name]) => ({ a, b, el: mk('chapter', `<span>${n}</span>${name}`) }));
+].map(([a, b, n, name]) => ({ a, b, n, name, el: mk('chapter', `<span>${n}</span>${name}`) }));
 
 const dom = {
   brand: mk('brand', 'SVM · THE KERNEL TRICK'),
@@ -569,6 +569,14 @@ function renderAt(time) {
   updateDom(t, ui);
 }
 
+/* What ../publish.js stores alongside the file: the details of the video, and what is on screen when. */
+const plain = html => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+window.META = { title: 'The Kernel Trick', topic: 'Support vector machines' };
+window.TIMELINE = [
+  { kind: 'title', start: 1.3, end: 5.3, text: 'The Kernel Trick. How a support vector machine separates what a straight line can’t' },
+  ...CHAPTERS.map(c => ({ kind: 'chapter', start: c.a, end: c.b, text: c.name, data: { number: Number(c.n) } })),
+  ...CAPTIONS.map(c => ({ kind: 'caption', start: c.a, end: c.b, text: plain(c.html) })),
+];
 window.DURATION = DURATION;
 window.SIZE = [W, H];
 window.renderAt = renderAt;

@@ -15,7 +15,8 @@ const THEMES = {
   aurora:      { bg: ['#0C3B40', '#06181F', '#020709'], far: [60, 220, 190], grid: [110, 220, 200], pos: [110, 255, 170], neg: [196, 134, 255], accent: [255, 196, 94], lit: [226, 255, 244], ink: [236, 250, 246], panel: [4, 16, 20] },
   ember:       { bg: ['#3C1B12', '#170A08', '#060303'], far: [255, 140, 80], grid: [255, 172, 128], pos: [255, 190, 70], neg: [60, 205, 190], accent: [255, 118, 92], lit: [255, 238, 222], ink: [252, 244, 236], panel: [20, 8, 6] },
 };
-const TH = THEMES[query.get('theme')] || THEMES.ultraviolet;
+const THEME = THEMES[query.get('theme')] ? query.get('theme') : 'ultraviolet';
+const TH = THEMES[THEME];
 const POS = TH.pos, NEG = TH.neg, ACC = TH.accent, INK = TH.ink, GRID = TH.grid, LIT = TH.lit;
 
 const stage = document.getElementById('stage');
@@ -287,7 +288,8 @@ function mk(cls, html) {
 function show(el, a, dy = 0) { el.style.opacity = clamp(a).toFixed(3); el.style.transform = `translateY(${dy.toFixed(2)}px)`; }
 const rise = (el, t, a, b) => show(el, win(t, a, b), (1 - eo(prog(t, a, a + 0.5))) * 18);
 
-const hook = mk('caption hook', 'How does a CNN <b>see</b>?');
+const HOOK = [0, 2.7, 'How does a CNN <b>see</b>?'];
+const hook = mk('caption hook', HOOK[2]);
 const CAPTIONS = [
   [2.7, 5.7, 'To a computer, a picture is just a <b>grid of numbers</b>.'],
   [5.7, 9.5, 'A CNN slides a tiny grid across it: a <b>kernel</b>.'],
@@ -295,10 +297,10 @@ const CAPTIONS = [
   [14.3, 19.4, 'Do it everywhere and you get a map of where its <b>pattern</b> shows up.'],
   [19.4, 23.1, 'New numbers, <b>new pattern</b>.'],
   [23.1, 27.7, 'A CNN <b>learns</b> thousands of these kernels by itself.'],
-].map(([a, b, html]) => ({ a, b, el: mk('caption', html) }));
+].map(([a, b, html]) => ({ a, b, html, el: mk('caption', html) }));
 const FINDS = [
   [16.7, 20.0, 'vertical edges'], [20.3, 23.2, 'horizontal edges'], [23.7, 27.7, 'thousands more'],
-].map(([a, b, text]) => ({ a, b, el: mk('finds', `<small>${text === 'thousands more' ? 'AND' : 'FINDS'}</small><span>${text}</span>`) }));
+].map(([a, b, text]) => ({ a, b, text, el: mk('finds', `<small>${text === 'thousands more' ? 'AND' : 'FINDS'}</small><span>${text}</span>`) }));
 const fadeEl = document.getElementById('fade');
 fadeEl.style.zIndex = 10;
 
@@ -359,7 +361,16 @@ function renderAt(time) {
   updateDom(t);
 }
 
+/* What ../publish.js stores alongside the file: the details of the video, and what is on screen when. */
+const plain = html => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+window.META = { title: 'How a CNN sees', topic: 'Convolutional neural networks', theme: THEME };
+window.TIMELINE = [
+  { kind: 'caption', start: HOOK[0], end: HOOK[1], text: plain(HOOK[2]) },
+  ...CAPTIONS.map(c => ({ kind: 'caption', start: c.a, end: c.b, text: plain(c.html) })),
+  ...FINDS.map(f => ({ kind: 'label', start: f.a, end: f.b, text: f.text === 'thousands more' ? 'And thousands more' : 'Finds ' + f.text })),
+];
 window.DURATION = DURATION;
+window.FPS = FPS;
 window.SIZE = [W, H];
 window.renderAt = renderAt;
 if (query.has('render')) renderAt(0);
