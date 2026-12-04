@@ -1,58 +1,58 @@
 clip,who,names,source_start_s,source_end_s,length_s,note
-person1/clip_01.mp4,person1,person1,38.87,43.40,4.53,
-person1+person2/clip_01.mp4,person1+person2,person1 + Sere,43.53,47.33,3.80,Sere at the right edge
-person2/clip_01.mp4,person2,Sere,47.47,59.20,11.73,
-person3/clip_01.mp4,person3,Sarki,59.33,61.93,2.60,close-up
-person1+person2/clip_02.mp4,person1+person2,person1 + Sere,62.07,66.60,4.53,
-person3/clip_02.mp4,person3,Sarki,66.87,71.47,4.60,
-person2/clip_02.mp4,person2,Sere,71.60,78.80,7.20,a sliver of person1 at the left edge
-person3/clip_03.mp4,person3,Sarki,78.93,83.27,4.33,
-person2/clip_03.mp4,person2,Sere,83.40,88.73,5.33,
-person2+person3/clip_01.mp4,person2+person3,Sere + Sarki,88.87,92.93,4.07,Sere small in the background
-person2/clip_04.mp4,person2,Sere,93.27,94.60,1.33,close-up
-person3/clip_04.mp4,person3,Sarki,94.87,96.33,1.47,close-up
-person2/clip_05.mp4,person2,Sere,96.93,103.60,6.67,close-up
-person3/clip_05.mp4,person3,Sarki,103.73,106.20,2.47,
-person2/clip_06.mp4,person2,Sere,106.33,113.40,7.07,
-person3/clip_06.mp4,person3,Sarki,113.53,114.93,1.40,
-person3/clip_07.mp4,person3,Sarki,115.07,117.87,2.80,extreme close-up
-person2/clip_07.mp4,person2,Sere,118.00,120.67,2.67,person1's hair at the left edge
-person3/clip_08.mp4,person3,Sarki,120.80,128.53,7.73,turns away
-person3/clip_09.mp4,person3,Sarki,128.67,138.00,9.33,Sere's cap shows at the bottom near the end
-person1+person2+person3/clip_01.mp4,person1+person2+person3,person1 + Sere + Sarki,138.13,149.33,11.20,silhouettes
-person3/clip_10.mp4,person3,Sarki,149.47,153.80,4.27,close-up
-person1+person2/clip_03.mp4,person1+person2,person1 + Sere,153.93,156.73,2.80,Sere leaps and falls
-person3/clip_11.mp4,person3,Sarki,156.87,160.33,3.47,close-up
-person4/clip_01.mp4,person4,Bahun,163.07,169.27,6.20,"far away, carrying the goat"
-person4/clip_02.mp4,person4,Bahun,169.47,170.73,1.27,far away
-person1+person4/clip_01.mp4,person1+person4,person1 + Bahun,170.87,175.00,4.13,
-person4/clip_03.mp4,person4,Bahun,175.87,178.67,2.80,close-up
-person1/clip_02.mp4,person1,person1,178.80,184.93,6.13,
-person4/clip_04.mp4,person4,Bahun,185.07,187.13,2.07,
-person1/clip_03.mp4,person1,person1,187.27,193.33,6.07,walks out of frame
-person1/clip_04.mp4,person1,person1,194.07,196.20,2.13,walks toward the camera; Bahun tiny at the right edge
-person4/clip_05.mp4,person4,Bahun,199.20,210.13,10.93,
-person4/clip_06.mp4,person4,Bahun,211.87,217.27,5.40,
-person2+person4/clip_01.mp4,person2+person4,Sere + Bahun,217.53,222.27,4.73,far away
-person2+person4/clip_02.mp4,person2+person4,Sere + Bahun,222.40,227.13,4.73,Sere from behind
-person2/clip_08.mp4,person2,Sere,227.40,230.53,3.13,half in frame
-person4/clip_07.mp4,person4,Bahun,230.87,233.60,2.73,close-up
-person2/clip_09.mp4,person2,Sere,233.73,250.60,16.87,with the goat's head
-person4/clip_08.mp4,person4,Bahun,250.73,254.33,3.60,close-up
-person2+person4/clip_03.mp4,person2+person4,Sere + Bahun,254.47,259.53,5.07,Sere walks past the camera
-person4/clip_09.mp4,person4,Bahun,260.47,261.87,1.40,"small, at the right"
-person4/clip_10.mp4,person4,Bahun,262.00,273.93,11.93,walking
-person4/clip_11.mp4,person4,Bahun,280.07,287.73,7.67,walks in from the left
-person3+person4/clip_01.mp4,person3+person4,Sarki + Bahun,287.87,294.47,6.60,Sarki walks around Bahun
-person4/clip_12.mp4,person4,Bahun,294.60,297.47,2.87,close-up
-person4/clip_13.mp4,person4,Bahun,297.60,298.93,1.33,"small, at the right"
-person3/clip_12.mp4,person3,Sarki,299.07,302.13,3.07,close-up
-person4/clip_14.mp4,person4,Bahun,302.27,305.33,3.07,
-person3/clip_13.mp4,person3,Sarki,305.47,310.27,4.80,close-up
-person4/clip_15.mp4,person4,Bahun,310.40,313.27,2.87,close-up
-person4/clip_16.mp4,person4,Bahun,313.40,318.13,4.73,extreme close-up
-person4/clip_17.mp4,person4,Bahun,318.27,321.53,3.20,throws the goat
-person1+person2+person3/clip_02.mp4,person1+person2+person3,person1 + Sere + Sarki,326.47,333.73,7.27,walking together
-person2/clip_10.mp4,person2,Sere,334.13,336.93,2.80,carrying the goat
-person1+person2+person3/clip_03.mp4,person1+person2+person3,person1 + Sere + Sarki,337.07,342.93,5.87,walking together
-person1+person2+person3/clip_04.mp4,person1+person2+person3,person1 + Sere + Sarki,343.07,356.93,13.87,tiny silhouettes at sunset
+muji/clip_01.mp4,muji,Muji,38.87,43.40,4.53,
+muji+sere/clip_01.mp4,muji+sere,Muji + Sere,43.53,47.33,3.80,Sere at the right edge
+sere/clip_01.mp4,sere,Sere,47.47,59.20,11.73,
+sarki/clip_01.mp4,sarki,Sarki,59.33,61.93,2.60,close-up
+muji+sere/clip_02.mp4,muji+sere,Muji + Sere,62.07,66.60,4.53,
+sarki/clip_02.mp4,sarki,Sarki,66.87,71.47,4.60,
+sere/clip_02.mp4,sere,Sere,71.60,78.80,7.20,a sliver of Muji at the left edge
+sarki/clip_03.mp4,sarki,Sarki,78.93,83.27,4.33,
+sere/clip_03.mp4,sere,Sere,83.40,88.73,5.33,
+sere+sarki/clip_01.mp4,sere+sarki,Sere + Sarki,88.87,92.93,4.07,Sere small in the background
+sere/clip_04.mp4,sere,Sere,93.27,94.60,1.33,close-up
+sarki/clip_04.mp4,sarki,Sarki,94.87,96.33,1.47,close-up
+sere/clip_05.mp4,sere,Sere,96.93,103.60,6.67,close-up
+sarki/clip_05.mp4,sarki,Sarki,103.73,106.20,2.47,
+sere/clip_06.mp4,sere,Sere,106.33,113.40,7.07,
+sarki/clip_06.mp4,sarki,Sarki,113.53,114.93,1.40,
+sarki/clip_07.mp4,sarki,Sarki,115.07,117.87,2.80,extreme close-up
+sere/clip_07.mp4,sere,Sere,118.00,120.67,2.67,Muji's hair at the left edge
+sarki/clip_08.mp4,sarki,Sarki,120.80,128.53,7.73,turns away
+sarki/clip_09.mp4,sarki,Sarki,128.67,138.00,9.33,Sere's cap shows at the bottom near the end
+muji+sere+sarki/clip_01.mp4,muji+sere+sarki,Muji + Sere + Sarki,138.13,149.33,11.20,silhouettes
+sarki/clip_10.mp4,sarki,Sarki,149.47,153.80,4.27,close-up
+muji+sere/clip_03.mp4,muji+sere,Muji + Sere,153.93,156.73,2.80,Sere leaps and falls
+sarki/clip_11.mp4,sarki,Sarki,156.87,160.33,3.47,close-up
+bahun/clip_01.mp4,bahun,Bahun,163.07,169.27,6.20,"far away, carrying the goat"
+bahun/clip_02.mp4,bahun,Bahun,169.47,170.73,1.27,far away
+muji+bahun/clip_01.mp4,muji+bahun,Muji + Bahun,170.87,175.00,4.13,
+bahun/clip_03.mp4,bahun,Bahun,175.87,178.67,2.80,close-up
+muji/clip_02.mp4,muji,Muji,178.80,184.93,6.13,
+bahun/clip_04.mp4,bahun,Bahun,185.07,187.13,2.07,
+muji/clip_03.mp4,muji,Muji,187.27,193.33,6.07,walks out of frame
+muji/clip_04.mp4,muji,Muji,194.07,196.20,2.13,walks toward the camera; Bahun tiny at the right edge
+bahun/clip_05.mp4,bahun,Bahun,199.20,210.13,10.93,
+bahun/clip_06.mp4,bahun,Bahun,211.87,217.27,5.40,
+sere+bahun/clip_01.mp4,sere+bahun,Sere + Bahun,217.53,222.27,4.73,far away
+sere+bahun/clip_02.mp4,sere+bahun,Sere + Bahun,222.40,227.13,4.73,Sere from behind
+sere/clip_08.mp4,sere,Sere,227.40,230.53,3.13,half in frame
+bahun/clip_07.mp4,bahun,Bahun,230.87,233.60,2.73,close-up
+sere/clip_09.mp4,sere,Sere,233.73,250.60,16.87,with the goat's head
+bahun/clip_08.mp4,bahun,Bahun,250.73,254.33,3.60,close-up
+sere+bahun/clip_03.mp4,sere+bahun,Sere + Bahun,254.47,259.53,5.07,Sere walks past the camera
+bahun/clip_09.mp4,bahun,Bahun,260.47,261.87,1.40,"small, at the right"
+bahun/clip_10.mp4,bahun,Bahun,262.00,273.93,11.93,walking
+bahun/clip_11.mp4,bahun,Bahun,280.07,287.73,7.67,walks in from the left
+sarki+bahun/clip_01.mp4,sarki+bahun,Sarki + Bahun,287.87,294.47,6.60,Sarki walks around Bahun
+bahun/clip_12.mp4,bahun,Bahun,294.60,297.47,2.87,close-up
+bahun/clip_13.mp4,bahun,Bahun,297.60,298.93,1.33,"small, at the right"
+sarki/clip_12.mp4,sarki,Sarki,299.07,302.13,3.07,close-up
+bahun/clip_14.mp4,bahun,Bahun,302.27,305.33,3.07,
+sarki/clip_13.mp4,sarki,Sarki,305.47,310.27,4.80,close-up
+bahun/clip_15.mp4,bahun,Bahun,310.40,313.27,2.87,close-up
+bahun/clip_16.mp4,bahun,Bahun,313.40,318.13,4.73,extreme close-up
+bahun/clip_17.mp4,bahun,Bahun,318.27,321.53,3.20,throws the goat
+muji+sere+sarki/clip_02.mp4,muji+sere+sarki,Muji + Sere + Sarki,326.47,333.73,7.27,walking together
+sere/clip_10.mp4,sere,Sere,334.13,336.93,2.80,carrying the goat
+muji+sere+sarki/clip_03.mp4,muji+sere+sarki,Muji + Sere + Sarki,337.07,342.93,5.87,walking together
+muji+sere+sarki/clip_04.mp4,muji+sere+sarki,Muji + Sere + Sarki,343.07,356.93,13.87,tiny silhouettes at sunset

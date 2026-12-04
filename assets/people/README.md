@@ -4,14 +4,14 @@ Silent clips of the four characters in the Twake Production cartoon "Haina ho se
 
 ## Who is who
 
-| Folder name | Name | Character |
+| Folder | Name | Character |
 |---|---|---|
-| `person1` | (no name) | Young man with dark shaggy hair and a blue shirt |
-| `person2` | Sere | Man in a red cap and a brown vest |
-| `person3` | Sarki | Man in a blue-grey topi and a light shirt, with a long nose |
-| `person4` | Bahun | Bald man with a moustache, carrying a goat |
+| `muji` | Muji | Young man with dark shaggy hair and a blue shirt |
+| `sere` | Sere | Man in a red cap and a brown vest |
+| `sarki` | Sarki | Man in a blue-grey topi and a light shirt, with a long nose |
+| `bahun` | Bahun | Bald man with a moustache, carrying a goat |
 
-A folder joined with `+`, such as `person1+person2`, holds the clips where those characters share the frame.
+A folder joined with `+`, such as `muji+sere`, holds the clips where those characters share the frame.
 
 ## What is here
 

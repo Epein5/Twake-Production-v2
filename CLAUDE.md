@@ -22,6 +22,5 @@
 
 ## Assets
 
-- `assets/people/` holds silent clips of the characters from the Twake Production cartoon, one folder per character (`person1` to `person4`) and one per group that shares the frame (`person1+person2`). `assets/people/README.md` says who is who, and `clips.csv` lists where each clip sits in the source video.
-- The characters' names: `person2` is Sere, `person3` is Sarki, `person4` is Bahun, and `person1` has no name. The folders keep their `person` names.
+- `assets/people/` holds silent clips of the characters from the Twake Production cartoon, one folder per character (`muji`, `sere`, `sarki`, `bahun`) and one per group that shares the frame (`muji+sere`). `assets/people/README.md` says who is who, and `clips.csv` lists where each clip sits in the source video.
 - Clips of people are stored without audio.
