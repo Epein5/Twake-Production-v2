@@ -5,9 +5,13 @@
    node render.js svm-kernel --from 38 --to 72     part of the timeline (for quick checks)
    node render.js cnn-kernel --query theme=ember   extra URL parameters for the page
    node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, 10M)
+   node render.js rnn --no-music                   leave out the music the page asks for
 
    A video folder holds an index.html that defines window.renderAt(t) and window.DURATION.
    Videos are vertical 1080x1920 unless the page sets window.SIZE = [width, height].
+   A page that loads images sets window.READY to a promise, and frames wait for it.
+   A page that wants music sets window.MUSIC = { file, start, volume }: a path relative to its folder,
+   the second of the track to start from, and a volume from 0 to 1. It is faded in and out.
 */
 const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
@@ -34,6 +38,7 @@ async function openPage(browser, size) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
   await page.goto(PAGE);
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => window.READY);
   return page;
 }
 async function shoot(page, t, file) {
@@ -44,7 +49,7 @@ async function shoot(page, t, file) {
 (async () => {
   const browser = await chromium.launch();
   const probe = await openPage(browser, [1080, 1920]);
-  const { size, duration } = await probe.evaluate(() => ({ size: window.SIZE || [1080, 1920], duration: window.DURATION }));
+  const { size, duration, music } = await probe.evaluate(() => ({ size: window.SIZE || [1080, 1920], duration: window.DURATION, music: window.MUSIC || null }));
   await probe.close();
 
   if (opt('stills')) {
@@ -77,7 +82,12 @@ async function shoot(page, t, file) {
   }));
   await browser.close();
 
-  const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, 'f%05d.png'),
+  const seconds = (last - first) / FPS;
+  const sound = music && !args.includes('--no-music')
+    ? ['-ss', String(music.start + first / FPS), '-t', String(seconds), '-i', path.resolve(DIR, music.file),
+       '-filter:a', `volume=${music.volume},afade=t=in:d=0.5,afade=t=out:st=${Math.max(0, seconds - 1.5)}:d=1.5`, '-c:a', 'aac', '-b:a', '160k', '-shortest']
+    : [];
+  const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, 'f%05d.png'), ...sound,
     '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', CRF, '-maxrate', MAXRATE, '-bufsize', String(2 * parseFloat(MAXRATE)) + 'M', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-movflags', '+faststart', OUT], { stdio: 'inherit' });

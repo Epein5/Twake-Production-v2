@@ -9,6 +9,9 @@
 - Each video lives in `videos/<name>/`, with an `index.html` that defines `window.renderAt(t)` and `window.DURATION`. From `videos/`, `node render.js <name>` writes `videos/<name>/out/<name>.mp4`.
 - Each `video.js` also defines `window.META` (`title`, `topic`, optional `theme`; any other keys are kept as extra details) and `window.TIMELINE`, a list of `{ kind, start, end, text, data? }` covering everything written on screen. Build it from the same lists that draw the captions, so the stored transcript can never drift from the video.
 - Build new videos on `videos/lib/kit.js`, which holds the shared look: colour themes, the grid floor, glow, grain, and `Kit.start`, which sets everything above. `videos/redis-cache` shows how to use it. `videos/cnn-kernel` has the same look but predates the kit, and `videos/svm-kernel` is an older landscape video that declares its own size.
+- The character-duel format is `videos/rnn`: the explainer in the top band, the four characters' clips in the bottom band taking turns to speak, and the Nepali caption of the current line in a band between them. One character gets something wrong and another corrects them. Use it when asked for a video with the characters.
+- A video that shows character clips turns them into sprite sheets first (`videos/rnn/build_sprites.py`), passes `ready` to `Kit.start` so frames wait for the images, and stores each line's `speaker` and `clip` in the segment's `data`.
+- To put the background music under a video, pass `music: { file, start, volume }` to `Kit.start`; `render.js` mixes it in with a fade in and out. `--no-music` leaves it out.
 - When captions are in Nepali, write them in Roman script the way people text: `x` for छ (`herxa`, `xaina`), short casual sentences, and technical words left in English. Keep the English meaning of each line in the segment's `data.english`.
 
 ## Supabase

@@ -137,8 +137,10 @@ function mk(cls, html, css = '') {
 function show(el, a, dy = 0) { el.style.opacity = clamp(a).toFixed(3); el.style.transform = `translateY(${dy.toFixed(2)}px)`; }
 
 /* ------------------------------------------------------------------ start
-   Hands the video to ../render.js and ../publish.js, and plays it when opened in a browser. */
-function start({ duration, meta, timeline, render }) {
+   Hands the video to ../render.js and ../publish.js, and plays it when opened in a browser.
+   `ready` is a promise for anything that must load first, such as images. `music` is
+   { file, start, volume }: a track to lay under the video, from which second, and how loud (0 to 1). */
+function start({ duration, meta, timeline, render, ready, music }) {
   const fadeEl = document.getElementById('fade');
   const renderAt = time => {
     const t = clamp(time, 0, duration);
@@ -149,12 +151,16 @@ function start({ duration, meta, timeline, render }) {
   window.TIMELINE = timeline;
   window.DURATION = duration; window.FPS = FPS; window.SIZE = [W, H];
   window.renderAt = renderAt;
-  if (query.has('render')) return renderAt(0);
+  window.READY = Promise.resolve(ready);
+  if (music) window.MUSIC = music;
+  if (query.has('render')) return window.READY.then(() => renderAt(0));
   const fit = () => { stage.style.transform = `scale(${Math.min(innerWidth / W, innerHeight / H)})`; };
   addEventListener('resize', fit); fit();
-  if (query.has('t')) return renderAt(Number(query.get('t')));
-  const t0 = performance.now(), loop = now => { renderAt(((now - t0) / 1000) % duration); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+  if (query.has('t')) return window.READY.then(() => renderAt(Number(query.get('t'))));
+  window.READY.then(() => {
+    const t0 = performance.now(), loop = now => { renderAt(((now - t0) / 1000) % duration); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  });
 }
 
 return { W, H, FPS, TH, THEME, ctx, stage, TAU, clamp, lerp, prog, eio, eo, eob, E, win, rad, rgba, plain,
