@@ -19,3 +19,8 @@
 - Every finished video is stored there. After rendering, run `node publish.js <name>` from `videos/`: it uploads the MP4 to the private `videos` bucket, writes the row in `public.videos`, and replaces the video's timeline in `public.video_segments`. `--dry-run` prints what would be stored.
 - `public.videos.id` is the permanent ID of a video. `public.video_segments` holds what is on screen from which second to which second (`kind` is `caption` for the transcript, plus `chapter`, `title`, `label`, or any new kind), and the `video_timeline` view adds frame numbers.
 - Keep the database open to new features: give each feature its own table that points at `videos.id`, and put one-off details in the `metadata` or `data` JSON columns before adding columns.
+
+## Assets
+
+- `assets/people/` holds silent clips of the characters from the Twake Production cartoon, one folder per character (`person1` to `person4`) and one per group that shares the frame (`person1+person2`). `assets/people/README.md` says who is who, and `clips.csv` lists where each clip sits in the source video.
+- Clips of people are stored without audio.

@@ -1,0 +1,58 @@
+clip,who,source_start_s,source_end_s,length_s,note
+person1/clip_01.mp4,person1,38.87,43.40,4.53,
+person1+person2/clip_01.mp4,person1+person2,43.53,47.33,3.80,person2 at the right edge
+person2/clip_01.mp4,person2,47.47,59.20,11.73,
+person3/clip_01.mp4,person3,59.33,61.93,2.60,close-up
+person1+person2/clip_02.mp4,person1+person2,62.07,66.60,4.53,
+person3/clip_02.mp4,person3,66.87,71.47,4.60,
+person2/clip_02.mp4,person2,71.60,78.80,7.20,a sliver of person1 at the left edge
+person3/clip_03.mp4,person3,78.93,83.27,4.33,
+person2/clip_03.mp4,person2,83.40,88.73,5.33,
+person2+person3/clip_01.mp4,person2+person3,88.87,92.93,4.07,person2 small in the background
+person2/clip_04.mp4,person2,93.27,94.60,1.33,close-up
+person3/clip_04.mp4,person3,94.87,96.33,1.47,close-up
+person2/clip_05.mp4,person2,96.93,103.60,6.67,close-up
+person3/clip_05.mp4,person3,103.73,106.20,2.47,
+person2/clip_06.mp4,person2,106.33,113.40,7.07,
+person3/clip_06.mp4,person3,113.53,114.93,1.40,
+person3/clip_07.mp4,person3,115.07,117.87,2.80,extreme close-up
+person2/clip_07.mp4,person2,118.00,120.67,2.67,person1's hair at the left edge
+person3/clip_08.mp4,person3,120.80,128.53,7.73,turns away
+person3/clip_09.mp4,person3,128.67,138.00,9.33,person2's cap shows at the bottom near the end
+person1+person2+person3/clip_01.mp4,person1+person2+person3,138.13,149.33,11.20,silhouettes
+person3/clip_10.mp4,person3,149.47,153.80,4.27,close-up
+person1+person2/clip_03.mp4,person1+person2,153.93,156.73,2.80,person2 leaps and falls
+person3/clip_11.mp4,person3,156.87,160.33,3.47,close-up
+person4/clip_01.mp4,person4,163.07,169.27,6.20,"far away, carrying the goat"
+person4/clip_02.mp4,person4,169.47,170.73,1.27,far away
+person1+person4/clip_01.mp4,person1+person4,170.87,175.00,4.13,
+person4/clip_03.mp4,person4,175.87,178.67,2.80,close-up
+person1/clip_02.mp4,person1,178.80,184.93,6.13,
+person4/clip_04.mp4,person4,185.07,187.13,2.07,
+person1/clip_03.mp4,person1,187.27,193.33,6.07,walks out of frame
+person1/clip_04.mp4,person1,194.07,196.20,2.13,walks toward the camera; person4 tiny at the right edge
+person4/clip_05.mp4,person4,199.20,210.13,10.93,
+person4/clip_06.mp4,person4,211.87,217.27,5.40,
+person2+person4/clip_01.mp4,person2+person4,217.53,222.27,4.73,far away
+person2+person4/clip_02.mp4,person2+person4,222.40,227.13,4.73,person2 from behind
+person2/clip_08.mp4,person2,227.40,230.53,3.13,half in frame
+person4/clip_07.mp4,person4,230.87,233.60,2.73,close-up
+person2/clip_09.mp4,person2,233.73,250.60,16.87,with the goat's head
+person4/clip_08.mp4,person4,250.73,254.33,3.60,close-up
+person2+person4/clip_03.mp4,person2+person4,254.47,259.53,5.07,person2 walks past the camera
+person4/clip_09.mp4,person4,260.47,261.87,1.40,"small, at the right"
+person4/clip_10.mp4,person4,262.00,273.93,11.93,walking
+person4/clip_11.mp4,person4,280.07,287.73,7.67,walks in from the left
+person3+person4/clip_01.mp4,person3+person4,287.87,294.47,6.60,person3 walks around person4
+person4/clip_12.mp4,person4,294.60,297.47,2.87,close-up
+person4/clip_13.mp4,person4,297.60,298.93,1.33,"small, at the right"
+person3/clip_12.mp4,person3,299.07,302.13,3.07,close-up
+person4/clip_14.mp4,person4,302.27,305.33,3.07,
+person3/clip_13.mp4,person3,305.47,310.27,4.80,close-up
+person4/clip_15.mp4,person4,310.40,313.27,2.87,close-up
+person4/clip_16.mp4,person4,313.40,318.13,4.73,extreme close-up
+person4/clip_17.mp4,person4,318.27,321.53,3.20,throws the goat
+person1+person2+person3/clip_02.mp4,person1+person2+person3,326.47,333.73,7.27,walking together
+person2/clip_10.mp4,person2,334.13,336.93,2.80,carrying the goat
+person1+person2+person3/clip_03.mp4,person1+person2+person3,337.07,342.93,5.87,walking together
+person1+person2+person3/clip_04.mp4,person1+person2+person3,343.07,356.93,13.87,tiny silhouettes at sunset
