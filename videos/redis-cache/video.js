@@ -173,9 +173,9 @@ const dom = {
   badge: mk('badge', '800 ms'),
 };
 const POPS = [                                 // what Redis says, above its icon
-  [FIRST + 0.4, FIRST + 1.4, 'xaina!', INK], [STORE, STORE + 1.0, 'save bhayo', ACC], [17.92, 18.9, 'xa!', ACC],
-  [EXPIRE, EXPIRE + 1.2, 'expire bhayo', NEG], [RESTORE, DURATION, 'feri save bhayo', ACC],
-].map(([a, b, text, color]) => ({ a, b, el: mk('pop', text, `color:rgb(${color})`) }));
+  [FIRST + 0.4, FIRST + 1.4, 'xaina!', INK, 'Not here!'], [STORE, STORE + 1.0, 'save bhayo', ACC, 'Saved'], [17.92, 18.9, 'xa!', ACC, 'Got it!'],
+  [EXPIRE, EXPIRE + 1.2, 'expire bhayo', NEG, 'Expired'], [RESTORE, DURATION, 'feri save bhayo', ACC, 'Saved again'],
+].map(([a, b, text, color, english]) => ({ a, b, text, english, el: mk('pop', text, `color:rgb(${color})`) }));
 
 function place(el, x, y) { el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px'; }
 function updateDom(t, s) {
@@ -202,6 +202,7 @@ window.Kit.start({
     { kind: 'title', start: 0, end: DURATION, text: 'Redis cache k ho?', data: { english: 'What is a Redis cache?' } },
     ...CHAT.map((m, i) => ({ kind: 'caption', start: m.t, end: i + 1 < CHAT.length ? CHAT[i + 1].t : DURATION, text: plain(m.html),
       data: { speaker: PEOPLE[m.who].name, english: m.english } })),
+    ...POPS.map(p => ({ kind: 'label', start: p.a, end: p.b, text: p.text, data: { speaker: 'Redis', english: p.english } })),
   ],
   render(t) {
     const c = camera(t);
