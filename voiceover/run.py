@@ -31,6 +31,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -109,28 +110,62 @@ def rewrite(lines):
 
 
 # ----------------------------------------------------------------- 2. voices
+SPEECH_MODELS = SETTINGS['tts_models']
+used_up = set()                                # speech models that have refused for the day, in this run
+
+
+def quota(data):
+    """What a 'too many requests' reply says: (seconds to wait or None, which limit was hit)."""
+    wait, which = None, 'no reason given'
+    try:
+        for detail in json.loads(data)['error'].get('details', []):
+            if detail.get('@type', '').endswith('RetryInfo'):
+                wait = float(detail.get('retryDelay', '0s').rstrip('s') or 0)
+            if detail.get('@type', '').endswith('QuotaFailure'):
+                which = ', '.join(v.get('quotaId', '?') for v in detail.get('violations', [])) or which
+    except (KeyError, ValueError, TypeError, AttributeError):
+        pass
+    return wait, which
+
+
 def speak(text, speaker):
-    """One line of speech as raw 16-bit mono samples at RATE."""
+    """One line of speech as raw 16-bit mono samples at RATE, and the model that said it.
+    The free tier allows each speech model only a few requests a day, so when one runs out the next is used."""
     voice = SETTINGS['voices'][speaker]
     style = f"{SETTINGS.get('direction', '')} {voice['style']}".strip()     # the direction every voice shares, then this character's own
-    body = {'model': SETTINGS['tts_model'],
-            'input': [{'type': 'user_input', 'content': [
-                {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
-            'response_format': {'type': 'audio'},
-            'generation_config': {'speech_config': [{'voice': voice['voice']}]}}
     head = {'x-goog-api-key': secret('GEMINI_API_KEY'), 'Content-Type': 'application/json'}
-    status, data = http('POST', 'https://generativelanguage.googleapis.com/v1beta/interactions', head, body)
-    if status == 429:
-        raise SystemExit('the speech model refused: over its rate limit for now (the free tier allows few requests a day)')
-    if status >= 300:
-        raise SystemExit(f'the speech model failed: {status} {data[:300].decode("utf-8", "replace")}')
-    audio = [c for step in json.loads(data).get('steps', []) if step.get('type') == 'model_output'
-             for c in step.get('content', []) if c.get('type') == 'audio']
-    if not audio:
-        raise SystemExit('the speech model returned no audio for a line (it may have refused the words)')
-    done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
-                          input=base64.b64decode(audio[-1]['data']), capture_output=True, check=True)
-    return done.stdout
+    for model in SPEECH_MODELS:
+        if model in used_up:
+            continue
+        body = {'model': model,
+                'input': [{'type': 'user_input', 'content': [
+                    {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
+                'response_format': {'type': 'audio'},
+                'generation_config': {'speech_config': [{'voice': voice['voice']}]}}
+        for attempt in range(3):
+            status, data = http('POST', 'https://generativelanguage.googleapis.com/v1beta/interactions', head, body)
+            if status == 429:
+                wait, which = quota(data)
+                if wait and wait <= 70 and 'PerDay' not in which and attempt < 2:
+                    time.sleep(wait + 1)       # a per-minute limit: wait it out
+                    continue
+                print(f'  {model} is over its limit ({which}); using the next speech model')
+                used_up.add(model)
+                break
+            if status >= 300:
+                if model == SPEECH_MODELS[0]:
+                    raise SystemExit(f'the speech model failed: {status} {data[:300].decode("utf-8", "replace")}')
+                print(f'  {model} did not accept the request ({status}); using the next speech model')
+                used_up.add(model)
+                break
+            audio = [c for step in json.loads(data).get('steps', []) if step.get('type') == 'model_output'
+                     for c in step.get('content', []) if c.get('type') == 'audio']
+            if not audio:
+                raise SystemExit('the speech model returned no audio for a line (it may have refused the words)')
+            done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
+                                  input=base64.b64decode(audio[-1]['data']), capture_output=True, check=True)
+            return done.stdout, model
+    raise SystemExit('every speech model is over its limit for today; run this again tomorrow')
 
 
 def tidy(pcm):
@@ -166,7 +201,8 @@ def voice_line(line, new, work, fresh):
             return path, kept
     rounds, speed = 0, 1.0
     while True:
-        samples = tidy(speak(new['say'], line['speaker']))
+        pcm, model = speak(new['say'], line['speaker'])
+        samples = tidy(pcm)
         seconds = len(samples) / RATE
         if seconds <= room:
             break
@@ -184,7 +220,7 @@ def voice_line(line, new, work, fresh):
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes(samples.tobytes())
-    details = {'say': new['say'], 'caption': new['caption'], 'seconds': round(len(samples) / RATE, 2), 'speed': round(speed, 3), 'shortened': rounds}
+    details = {'say': new['say'], 'caption': new['caption'], 'seconds': round(len(samples) / RATE, 2), 'speed': round(speed, 3), 'shortened': rounds, 'model': model}
     note.write_text(json.dumps(details, ensure_ascii=False))
     return path, details
 
@@ -276,17 +312,18 @@ def save(name, video, lines, new, details, out, loudness):
         'video_id': row['id'], 'kind': 'voiceover', 'position': k, 'start_seconds': line['start'], 'end_seconds': line['end'],
         'text': new[line['n']]['caption'],
         'data': {'speaker': line['speaker'], 'say': new[line['n']]['say'], 'original': line['text'], 'english': line['english'],
-                 'voice': SETTINGS['voices'][line['speaker']]['voice'], **{key: details.get(line['n'], {}).get(key) for key in ('seconds', 'speed', 'shortened')}},
+                 'voice': SETTINGS['voices'][line['speaker']]['voice'], **{key: details.get(line['n'], {}).get(key) for key in ('seconds', 'speed', 'shortened', 'model')}},
     } for k, line in enumerate(lines)])
     supabase('POST', '/rest/v1/voiceovers?on_conflict=source_video_id,style', {
         'video_id': row['id'], 'source_video_id': video['id'], 'style': SETTINGS['suffix'], 'llm_model': SETTINGS['llm_model'],
-        'tts_model': SETTINGS['tts_model'] if details else None, 'voices': {k: v['voice'] for k, v in SETTINGS['voices'].items()},
+        'tts_model': ', '.join(sorted({d['model'] for d in details.values() if d.get('model')})) or None, 'voices': {k: v['voice'] for k, v in SETTINGS['voices'].items()},
         'loudness_lufs': loudness, 'line_count': len(lines), 'updated_at': now,
     }, {'Prefer': 'resolution=merge-duplicates'})
     return row['id']
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)        # so a workflow log shows progress as it happens
     args = sys.argv[1:]
     flags = {a for a in args if a.startswith('--')}
     names = [a for a in args if not a.startswith('--')]
