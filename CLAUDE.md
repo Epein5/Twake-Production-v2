@@ -12,9 +12,9 @@
 - The character-duel format is `videos/rnn`, a split screen of two equal halves, each the full width: the explainer in the top half, and footage of whichever character is speaking filling the bottom half. A caption band centred on the join (y = 960) carries the speaker's name and their line in Nepali. One character gets something wrong and another corrects them. Use it when asked for a video with the characters. Do not shrink the footage into a box or add a list of the cast.
 - A video that shows character footage has a `build_sprites.py` that cuts the frames each line needs out of `assets/people-hd` into `sprites/` (generated, not in git; `render.js` and `publish.js` run it when `sprites.js` is missing). The page loads one frame at a time and returns a promise from `render`, and it stores each line's `speaker` and `clip` in the segment's `data`.
 - Every new video starts with the same opening, taken from the first scene of the cartoon and shown in the split-screen layout:
-  1. Music only, with no caption, over `muji/clip_01` (Muji alone, giggling with his hand at his mouth). Use the end of the clip, so it runs straight into the next shot as it does in the cartoon.
-  2. A cut to `muji+sere/clip_01` (Muji turned towards Sere), with Muji's line as the caption: "Hoina ho Seree, yee Sherbahadur.." ("Isn't that so, Sere, hey Sherbahadur").
-  3. Then the video's own script begins.
+  1. `muji/clip_01` from its start (Muji alone, giggling with his hand at his mouth). For the first second or so there is only music, with no caption.
+  2. Still on the giggling clip, Muji's catchphrase appears as the caption: "Hoina ho Sere, aeee Ser Bahadur.." ("Isn't that so, Sere, hey Ser Bahadur"). The giggle and this line always go together.
+  3. A cut to `muji+sere/clip_01` (Muji turned towards Sere), where Muji brings up the video's topic. The rest of the script follows from there.
 - To put the background music under a video, pass `music: { file, start, volume }` to `Kit.start`; `render.js` mixes it in with a fade in and out. `--no-music` leaves it out.
 - When captions are in Nepali, write them in Roman script the way people text: `x` for छ (`herxa`, `xaina`), short casual sentences, and technical words left in English. Keep the English meaning of each line in the segment's `data.english`.
 
