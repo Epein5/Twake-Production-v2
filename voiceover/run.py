@@ -167,7 +167,10 @@ def caption_problem(line, text):
     if words > 8 and not re.search(r'[,.!?].', text):
         return 'no punctuation: write sentences with commas, full stops and question marks'
     for name in SETTINGS['voices']:                # "muji" is also a swear word, so that name cannot be checked
-        if name != 'Muji' and name != line.get('to') and re.search(rf'\b{name}\b', text, re.I) and not re.search(rf'\b{name}\b', line['text'], re.I):
+        there, was = re.search(rf'\b{name}\b', text, re.I), re.search(rf'\b{name}\b', line['text'], re.I)
+        if was and not there:
+            return f'the line names {name}: keep the name where it was'
+        if there and not was and name not in ('Muji', line.get('to')):
             return f'{line["speaker"]} is talking to {line.get("to", "his friend")}, not to {name}'
     return ''
 
