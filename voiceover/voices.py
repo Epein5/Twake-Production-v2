@@ -12,6 +12,7 @@ counted and not listed, because the workflow's log is public.
 Needs ffmpeg, and ELEVEN_LABS_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY in the environment.
 """
 import json
+import re
 import subprocess
 import sys
 import urllib.parse
@@ -21,6 +22,9 @@ import run
 API = 'https://api.elevenlabs.io'
 LINE = 'ओइ सेरे, यो भेक्टर इम्बेडिङ भनेको के हो यार? राम्ररी बुझाइदे न, म त केही बुझिनँ।'
 TESTS = 10                                         # the most voices tested in one go: each test spends the account's characters
+# ElevenLabs' stock voices, tried when the key may speak but may not list voices. Accounts opened since March 2026 may not have them.
+STOCK = {'pNInz6obpgDQGcFmaJgB': 'Adam', 'TX3LPaxmHKxFdv7VOQHJ': 'Liam', 'IKne3meq5aSn9XLyUdCD': 'Charlie', 'nPczCjzI2devNBz1zQrb': 'Brian',
+         'JBFqnCBsd6RMkjVDRZzb': 'George', 'bIHbv24MWmeRgasZH58o': 'Will', 'cjVigY5qzO86Huf0OWal': 'Eric', 'N2lVS1w4EtoT3dr4eOWO': 'Callum'}
 
 
 def eleven(method, path, body=None):
@@ -29,12 +33,14 @@ def eleven(method, path, body=None):
 
 
 def refusal(data):
-    """ElevenLabs' own word for why it said no, such as voice_access_denied."""
+    """ElevenLabs' own words for why it said no, such as missing_permissions, with anything that looks like a key taken out."""
     try:
         detail = json.loads(data).get('detail', {})
-        return str(detail.get('code') or detail.get('status') or detail.get('message') or detail)[:80]
+        detail = detail if isinstance(detail, dict) else {'message': detail}
+        said = ' / '.join(str(detail[k]) for k in ('type', 'code', 'status', 'message') if detail.get(k))
     except (ValueError, AttributeError):
-        return data[:80].decode('utf-8', 'replace')
+        said = data.decode('utf-8', 'replace')
+    return re.sub(r'\b(sk_)?[A-Za-z0-9]{24,}\b', '[hidden]', said)[:200]
 
 
 def about(voice):
@@ -65,26 +71,32 @@ def test(voice_id):
 
 def main():
     status, data = eleven('GET', '/v1/user/subscription')
-    if status != 200:
-        raise SystemExit(f'ElevenLabs refused the key: {status} {refusal(data)}')
-    plan = json.loads(data)
-    print(f"characters left this month: {plan.get('character_limit', 0) - plan.get('character_count', 0)}")
+    if status == 200:
+        plan = json.loads(data)
+        print(f"characters left this month: {plan.get('character_limit', 0) - plan.get('character_count', 0)}")
+    else:
+        print(f'the key may not read the account: {status} {refusal(data)}')
 
     wanted = sys.argv[1:]
-    rows = []
+    rows = [(v, '', 'asked for') for v in wanted]
     if not wanted:
         status, data = eleven('GET', '/v2/voices?page_size=100')
+        if status != 200:
+            print(f'the key may not list the account\'s voices: {status} {refusal(data)}')
         mine = json.loads(data).get('voices', []) if status == 200 else []
         private = [v for v in mine if v.get('category') in ('cloned', 'generated')]
         rows = [(v['voice_id'], v.get('name', ''), f"account, {v.get('category')}, {about(v)}") for v in mine if v not in private]
         print(f'{len(mine)} voices in the account' + (f', {len(private)} of them made by the owner and not listed' if private else ''))
         for query in ({'language': 'ne', 'gender': 'male'}, {'language': 'ne'}):
             status, data = eleven('GET', '/v1/shared-voices?' + urllib.parse.urlencode({**query, 'page_size': 30}))
-            for v in json.loads(data).get('voices', []) if status == 200 else []:
+            if status != 200:
+                print(f'the key may not search the Voice Library: {status} {refusal(data)}')
+                break
+            for v in json.loads(data).get('voices', []):
                 if v['voice_id'] not in [r[0] for r in rows]:
                     rows.append((v['voice_id'], v.get('name', ''), f"library, free plan {'yes' if v.get('free_users_allowed') else 'no'}, {about(v)}"))
-    else:
-        rows = [(v, '', 'asked for') for v in wanted]
+        if not rows:
+            rows = [(v, name, 'stock voice, male') for v, name in STOCK.items()]
 
     rows.sort(key=lambda r: 'male' not in r[2].lower().replace('female', ''))      # men first: all four characters are men
     for k, (voice_id, name, what) in enumerate(rows):
