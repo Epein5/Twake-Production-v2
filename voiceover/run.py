@@ -29,6 +29,7 @@ import json
 import math
 import os
 import pathlib
+import random
 import re
 import subprocess
 import sys
@@ -41,12 +42,17 @@ HERE = pathlib.Path(__file__).resolve().parent
 SETTINGS = json.loads((HERE / 'settings.json').read_text())
 PROMPT = (HERE / 'prompt.md').read_text().strip()
 CUES = SETTINGS.get('mood_cues') or []
+GAALI = re.search(r'^Gaali to use.*\n(.+)$', PROMPT, re.M)        # the prompt's own list, on the line under that heading
+GAALI = [g.strip(' .').lower() for g in GAALI.group(1).split(',') if g.strip(' .')] if GAALI else []
 FORMAT = '''
 
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
 {"lines": [{"n": 1, "caption": "..."}]}
-- "caption": your line, in Roman letters only, never Devanagari. Aim for "about_words" words and never go past "max_words".
-- Return every line, each with the "n" it came with.'''
+- "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": the words you add are gaali.
+- "use" names gaali this line must have, so that the swearing changes from line to line. Add others next to them.
+- A line marked "fixed" is a catchphrase: return it exactly as it is.
+- A line that comes with "last_try" and "problem" was written before and broke a rule: write it again so that the problem is gone.
+- Return every line you were given, each with the "n" it came with.'''
 SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
 {"lines": [{"n": 1, "say": "..."}]}
 - "say": the same line, word for word, written in Devanagari the way it is said in Nepal. Change nothing, add nothing and leave nothing out, however rude the line is.
@@ -111,12 +117,16 @@ def clean_say(say):
 
 
 def ask(system, payload, temperature, field, wrong):
-    """One text for every line from the language model: ({n: text}, [n of the lines still wrong]). `wrong(text)` is true for a text that cannot be used."""
-    body = {'model': SETTINGS['llm_model'], 'temperature': temperature, 'response_format': {'type': 'json_object'},
-            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}]}
+    """One text for every line from the language model: ({n: text}, {n: what is still wrong with it}).
+
+    `wrong(line, text)` says what is wrong with a text, or returns nothing. Lines that come back wrong are sent
+    again on their own, each with the last try and the reason, twice at most. The lines that were right are kept."""
     head = {'Authorization': f"Bearer {secret('OPENROUTER_API_KEY', 'OPENROUTER_KEY')}", 'Content-Type': 'application/json'}
-    wanted, problem, best = [l['n'] for l in payload['lines']], '', None
+    todo, got, bad, problem = payload['lines'], {}, {}, ''
     for _ in range(3):
+        send = {**payload, 'lines': [{**l, **({'last_try': got[l['n']], 'problem': bad[l['n']]} if l['n'] in bad else {})} for l in todo]}
+        body = {'model': SETTINGS['llm_model'], 'temperature': temperature, 'response_format': {'type': 'json_object'},
+                'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(send, ensure_ascii=False)}]}
         status, data = http('POST', 'https://openrouter.ai/api/v1/chat/completions', head, body)
         if not 200 <= status < 300:
             problem = f'{status} {said(data)}'
@@ -128,32 +138,57 @@ def ask(system, payload, temperature, field, wrong):
         except (KeyError, ValueError, TypeError) as err:
             problem = f'unreadable reply ({err.__class__.__name__})'
             continue
-        if not all(out.get(n) for n in wanted):
+        if not all(out.get(l['n']) for l in todo):
             problem = 'reply left lines out'
             continue
-        bad = [n for n in wanted if wrong(out[n])]
-        if best is None or len(bad) < len(best[1]):
-            best = ({n: out[n] for n in wanted}, bad)
-        if not bad:
+        got.update({l['n']: out[l['n']] for l in todo})
+        bad = {l['n']: why for l in todo if (why := wrong(l, out[l['n']]))}
+        todo = [l for l in todo if l['n'] in bad]
+        if not todo:
             break
-    if best is None:
+    if len(got) < len(payload['lines']):
         raise SystemExit(f'the language model did not return usable lines: {problem}')
-    return best
+    return got, bad
+
+
+def caption_problem(line, text):
+    """What is wrong with a rewritten caption, if anything."""
+    if re.search('[\u0900-\u097f]', text):
+        return 'Roman letters only, no Devanagari'
+    if line.get('fixed'):
+        return ''
+    words = len(text.split())
+    if words < line['min_words']:
+        return f'too tame, {words} words: use at least {line["min_words"]}, the added ones being gaali in more than one place'
+    if words > line['max_words'] + 1:
+        return f'too long, {words} words: {line["max_words"]} at most, with nothing the line says left out'
+    if line.get('use') and not any(g in text.lower() for g in line['use']):
+        return f'none of the gaali in "use" is there: {", ".join(line["use"])}'
+    if words > 8 and not re.search(r'[,.!?].', text):
+        return 'no punctuation: write sentences with commas, full stops and question marks'
+    for name in SETTINGS['voices']:                # "muji" is also a swear word, so that name cannot be checked
+        if name != 'Muji' and name != line.get('to') and re.search(rf'\b{name}\b', text, re.I) and not re.search(rf'\b{name}\b', line['text'], re.I):
+            return f'{line["speaker"]} is talking to {line.get("to", "his friend")}, not to {name}'
+    return ''
+
+
+def say_problem(line, text):
+    if re.search('[A-Za-z]', re.sub(r'^\s*\[[^\]]*\]', '', text)):
+        return 'no Latin letters: every word in Devanagari'
+    return ''
 
 
 def rewrite(lines, about):
-    """lines: [{n, speaker, to, text, english, about_words, max_words, fixed?}] -> {n: {caption, say}}
+    """lines: [{n, speaker, to, text, english, min_words, max_words, fixed?}] -> {n: {caption, say}}
 
     Two requests. The first writes the captions, in Roman letters. The second spells those same captions in Devanagari for the voice.
     Asked for both at once, the model mixes the two scripts."""
-    asks = [{k: v for k, v in l.items() if k != 'fixed'} for l in lines]
-    captions, bad = ask(PROMPT + FORMAT, {'video': about, 'lines': asks}, 0.9, 'caption', lambda t: re.search('[\u0900-\u097f]', t))
+    captions, bad = ask(PROMPT + FORMAT, {'video': about, 'lines': lines}, 0.9, 'caption', caption_problem)
     for l in lines:
-        if l.get('fixed') or l['n'] in bad:        # a fixed line stays as written; so does one the caption font could not draw
+        if l.get('fixed') or 'Devanagari' in bad.get(l['n'], ''):       # a fixed line stays as written; so does one the caption font could not draw
             captions[l['n']] = l['text']
-    says, _ = ask(SPOKEN, {'lines': [{'n': l['n'], 'speaker': l['speaker'], 'caption': captions[l['n']]} for l in lines]}, 0.2, 'say',
-                  lambda t: re.search('[A-Za-z]', re.sub(r'^\s*\[[^\]]*\]', '', t)))
-    return {l['n']: {'caption': captions[l['n']], 'say': clean_say(says[l['n']])} for l in lines}
+    says, _ = ask(SPOKEN, {'lines': [{'n': l['n'], 'speaker': l['speaker'], 'caption': captions[l['n']]} for l in lines]}, 0.2, 'say', say_problem)
+    return {l['n']: {'caption': captions[l['n']], 'say': clean_say(says[l['n']])} for l in lines}, bad
 
 
 # ----------------------------------------------------------------- 2. voices
@@ -466,7 +501,10 @@ def main():
                       'ask': {'n': n, 'speaker': row['data']['speaker'], **({'to': others[-1]} if others else {}),
                               **({'fixed': True} if row['data'].get('fixed') else {}),
                               'text': row['text'], 'english': row['data'].get('english', ''),
-                              'about_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
+                              'min_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
+    deck = random.Random(name).sample(GAALI, len(GAALI))                    # the same video always gets the same deal
+    for i, l in enumerate(l for l in lines if not l['fixed'] and deck):
+        l['ask']['use'] = [deck[(2 * i + k) % len(deck)] for k in range(2)]
     unknown = sorted({l['speaker'] for l in lines} - set(SETTINGS['voices']))
     if unknown:
         raise SystemExit(f'settings.json has no voice for {unknown}')
@@ -477,7 +515,9 @@ def main():
     if kept.exists() and not fresh and json.loads(kept.read_text()).get('mark') == mark:
         new = {int(k): v for k, v in json.loads(kept.read_text())['lines'].items()}
     else:
-        new = rewrite([l['ask'] for l in lines], {'title': video['title'], 'topic': video['topic']})
+        new, weak = rewrite([l['ask'] for l in lines], {'title': video['title'], 'topic': video['topic']})
+        if weak:
+            print(f"  {len(weak)} lines still break a rule of the rewrite after two corrections (lines {', '.join(map(str, sorted(weak)))})")
         for l in lines:
             if l['fixed'] and l['say']:
                 new[l['n']]['say'] = clean_say(l['say'])
