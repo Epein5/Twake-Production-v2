@@ -49,6 +49,7 @@ NAMES = GAALI[0] if GAALI else []                                         # the 
 GAALI = sorted({tuple(g.split()) for row in GAALI for g in row}, key=len, reverse=True)
 PROMPT_WORDS = ' '.join(re.findall(r'[a-z]+', PROMPT.lower()))             # to catch a line that copies the prompt's examples
 INSIDE = {pair for g in GAALI for pair in zip(g, g[1:])}                   # word pairs inside one gaali, such as "ko xora": never counted as a worn-out phrase
+SWEAR = {word for g in GAALI for word in g}                              # every word of the prompt's gaali
 FORMAT = '''
 
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
@@ -56,7 +57,7 @@ You will be given a JSON object. "video" says what the video is about. "lines" h
 - "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": what you add is gaali, roast and comeback.
 - "pick" is this line's hand of names to call the friend: use one or two of them and add other gaali around them. Every line gets a different hand, so the swearing changes from line to line.
 - A line marked "fixed" is a catchphrase: return it exactly as it is.
-- A line marked "comeback" opens with a comeback, then says its own line. No other line has one.
+- A line marked "comeback" opens with a comeback, a sentence of its own about the friend, then says its own line whole. No other line has one.
 - A line that comes with "last_try" and "problem" was written before and broke a rule: write it again so that the problem is gone.
 - Return every line you were given, each with the "n" it came with.'''
 SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
@@ -161,13 +162,17 @@ def ask(system, payload, temperature, field, wrong, wrong_together=None):
     return got, bad
 
 
-def gaali_in(text):
-    """How many of the prompt's swear words a caption has, counting "randi ko xora" once and not three times."""
-    words, i, count = re.findall(r'[a-z]+', text.lower()), 0, 0
+def gaali_of(text):
+    """The prompt's swear words a caption has, in order, with "randi ko xora" as one and not as three."""
+    words, i, found = re.findall(r'[a-z]+', text.lower()), 0, []
     while i < len(words):
         hit = next((g for g in GAALI if tuple(words[i:i + len(g)]) == g), None)
-        count, i = count + bool(hit), i + (len(hit) if hit else 1)
-    return count
+        found, i = found + ([' '.join(hit)] if hit else []), i + (len(hit) if hit else 1)
+    return found
+
+
+def gaali_in(text):
+    return len(gaali_of(text))
 
 
 def deal(name, asks, hand=3):
@@ -180,22 +185,35 @@ def deal(name, asks, hand=3):
 
 
 def worn_out(lines, got):
-    """The lines that lean on a pair of words the lines before them have used up: {n: why}.
+    """The lines that repeat what the lines before them have used up: {n: why}.
 
-    Left alone, the model opens every line the same way and hangs the same insult on each. A pair of words
-    that the line's own text does not have may come back in a quarter of the lines, and no more. Two words of
-    one gaali from the prompt's lists are not such a pair: "kukur ko xora" and "randi ko xora" are different names."""
-    limit, seen, bad = max(2, len(lines) // 4), {}, {}
+    Left alone, the model opens every line the same way, hangs the same insult on each and tells one comeback
+    story twice. So a pair of words that the line's own text does not have may come back in a quarter of the
+    lines and no more, and so may a gaali that is not in the line's own hand. Two words of one gaali are not
+    such a pair: "kukur ko xora" and "randi ko xora" are different names. And no comeback, which is a line's
+    opening sentence, may share two runs of three words, gaali aside, with a comeback before it."""
+    limit, seen, told, bad = max(2, len(lines) // 4), {}, {}, {}
     for l in lines:
         if l.get('fixed'):
             continue
         words, own = re.findall(r'[a-z]+', got[l['n']].lower()), re.findall(r'[a-z]+', l['text'].lower())
         pairs = set(zip(words, words[1:])) - set(zip(own, own[1:])) - INSIDE
+        names = set(gaali_of(got[l['n']])) - set(gaali_of(l['text']))
+        first = re.findall(r'[a-z]+', re.split(r'[.!?]', got[l['n']], maxsplit=1)[0].lower()) if l.get('comeback') else []      # the comeback is the opening sentence
+        story = {t for t in zip(first, first[1:], first[2:]) if not SWEAR & set(t)} - set(zip(own, own[1:], own[2:]))
+        again = sorted(t for t in story if t in told and sum(told.get(u) == told[t] for u in story) > 1)   # one shared run is the way a comeback ends, not its story
+        spent = sorted(g for g in names - set(l.get('pick', [])) if seen.get(g, 0) >= limit)
         over = sorted(p for p in pairs if seen.get(p, 0) >= limit)
-        if over:
+        if again:
+            bad[l['n']] = f'"{" ".join(again[0])}": this comeback tells the story that line {told[again[0]]} told. Make up a different story here'
+        elif spent:
+            bad[l['n']] = f'"{spent[0]}" is in {seen[spent[0]]} lines before this one already: use other gaali here'
+        elif over:
             bad[l['n']] = f'"{" ".join(over[0])}" is in {seen[over[0]]} lines before this one already: say it another way here'
-        for p in pairs:
+        for p in pairs | names:
             seen[p] = seen.get(p, 0) + 1
+        for t in story:
+            told.setdefault(t, l['n'])
     return bad
 
 
@@ -223,6 +241,10 @@ def caption_problem(line, text):
     copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
     if copied:
         return f'"{copied}" is copied from the examples you were shown: they only show the shape, make up your own'
+    if line.get('comeback'):                       # the comeback is about the friend: it must not swallow the speaker's own line
+        first, mine = re.findall(r'[a-z]+', re.split(r'[.!?]', text, maxsplit=1)[0].lower()), own.split()
+        if {tuple(first[i:i + 4]) for i in range(len(first) - 3)} & {tuple(mine[i:i + 4]) for i in range(len(mine) - 3)}:
+            return 'the comeback is a sentence of its own about the friend, with a full stop after it: the line itself comes after it, whole, and is not quoted inside it'
     for name in SETTINGS['voices']:                # "muji" is also a swear word, so that name cannot be checked
         there, was = re.search(rf'\b{name}\b', text, re.I), re.search(rf'\b{name}\b', line['text'], re.I)
         if was and not there:
