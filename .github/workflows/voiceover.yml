@@ -1,0 +1,62 @@
+# Makes the voiced, captioned copy of a video once it has been published.
+# Publishing writes videos/<name>/published.json; pushing that file to main starts this.
+# It can also be started by hand from the Actions tab, with the video's folder name.
+name: Voiceover
+
+on:
+  push:
+    branches: [main]
+    paths: ['videos/*/published.json']
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Video folder name, for example rnn
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voiceover
+  cancel-in-progress: false
+
+jobs:
+  voiceover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ffmpeg and the caption font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter
+
+      - name: Find which videos were published
+        id: find
+        env:
+          GIVEN: ${{ inputs.name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$GIVEN" ]; then
+            names="$GIVEN"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            names=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- 'videos/*/published.json' | cut -d/ -f2 | tr '\n' ' ')
+          else
+            names=$(git show --name-only --format= "$GITHUB_SHA" -- 'videos/*/published.json' | cut -d/ -f2 | tr '\n' ' ')
+          fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "videos: ${names:-none}"
+
+      # The log is public: run.py prints timings only, never the lines or any link.
+      - name: Rewrite, voice, caption and save
+        env:
+          NAMES: ${{ steps.find.outputs.names }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          for name in $NAMES; do
+            python3 voiceover/run.py "$name" --save
+          done
