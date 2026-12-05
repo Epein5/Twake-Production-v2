@@ -112,9 +112,10 @@ def rewrite(lines):
 def speak(text, speaker):
     """One line of speech as raw 16-bit mono samples at RATE."""
     voice = SETTINGS['voices'][speaker]
+    style = f"{SETTINGS.get('direction', '')} {voice['style']}".strip()     # the direction every voice shares, then this character's own
     body = {'model': SETTINGS['tts_model'],
             'input': [{'type': 'user_input', 'content': [
-                {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': voice['style']}]}]}],
+                {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
             'response_format': {'type': 'audio'},
             'generation_config': {'speech_config': [{'voice': voice['voice']}]}}
     head = {'x-goog-api-key': secret('GEMINI_API_KEY'), 'Content-Type': 'application/json'}

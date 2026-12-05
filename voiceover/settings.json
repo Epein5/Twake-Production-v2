@@ -5,10 +5,11 @@
   "words_per_second": 2.4,
   "max_speed": 1.2,
   "loudness_lufs": -14,
+  "direction": "Speak Nepali the way a native speaker from Nepal does, never with a Hindi accent. Use a light, exaggerated cartoon voice: playful and a little silly, not deep and not manly.",
   "voices": {
-    "Muji": { "voice": "Puck", "style": "a cheeky young man, giggling and teasing his friends, quick and casual" },
-    "Sere": { "voice": "Fenrir", "style": "a loud know-it-all correcting his friend, mocking and impatient" },
-    "Sarki": { "voice": "Charon", "style": "a calm, dry friend explaining patiently, a little smug" },
-    "Bahun": { "voice": "Algenib", "style": "a gruff older man who is confidently wrong, grumbling" }
+    "Muji": { "voice": "Puck", "style": "A high, squeaky young voice, giggling and teasing his friends, quick and bouncy." },
+    "Sere": { "voice": "Fenrir", "style": "A nasal, sing-song voice, a loud know-it-all mocking his friend." },
+    "Sarki": { "voice": "Zubenelgenubi", "style": "A slow, goofy, drawling voice, dry and a little smug." },
+    "Bahun": { "voice": "Umbriel", "style": "A wobbly, comic old-uncle voice, confidently wrong and grumbling." }
   }
 }

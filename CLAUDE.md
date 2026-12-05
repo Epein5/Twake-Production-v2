@@ -33,7 +33,7 @@
 
 - Each published video gets a second, voiced copy: every line rewritten in a crude style, written into the blank caption band during its own time, and spoken in its character's voice over the music.
 - `python3 voiceover/run.py <name>` builds it from what is in Supabase and writes `voiceover/work/<name>/<name>-vulgar.mp4`. `--save` stores it, `--no-voice` makes captions only, `--verbose` prints the lines.
-- `voiceover/prompt.md` sets the tone of the rewrite and belongs to the owner: do not reword it unless asked. `voiceover/settings.json` holds the models, each character's voice and speaking style, and the timing limits.
+- `voiceover/prompt.md` sets the tone of the rewrite and belongs to the owner: do not reword it unless asked. `voiceover/settings.json` holds the models, each character's voice and speaking style, and the timing limits. Its `direction` applies to every voice: Nepali as spoken in Nepal, in a light cartoon voice, not deep or manly.
 - A spoken line must fit its own time. A line that runs long is sped up to at most 1.2x; past that the language model is asked for a shorter one, twice at most. Lines never overlap.
 - The copy is stored as its own video with the slug `<name>-vulgar`, its lines as `video_segments` of kind `voiceover` (caption, spoken spelling, original line, speaker), and one row in `public.voiceovers` linking it to the video it came from.
 - `.github/workflows/voiceover.yml` runs this on GitHub when a `videos/<name>/published.json` is pushed to `main`, or by hand from the Actions tab. It needs four repository secrets: `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
