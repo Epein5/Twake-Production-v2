@@ -12,6 +12,7 @@ const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const prepare = require('./lib/prepare');
 
 // Node's fetch ignores HTTPS_PROXY unless it is started with this flag set.
 if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY && !process.argv.includes('--dry-run')) {
@@ -32,6 +33,7 @@ const FILE = path.join(__dirname, name, 'out', `${name}.mp4`);
 const BUCKET = 'videos';
 
 async function readPage() {
+  prepare(path.join(__dirname, name));
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.goto('file://' + path.join(__dirname, name, 'index.html') + '?render=1' + (QUERY ? '&' + QUERY : ''));

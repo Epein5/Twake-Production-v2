@@ -17,6 +17,7 @@ A folder joined with `+`, such as `muji+sere`, holds the clips where those chara
 
 - 57 clips, all without audio.
 - Each clip keeps the source's size and speed: 198x144 at 15 frames per second. The source was a 144p download, so the clips are low resolution.
+- Sharper, larger copies of the clips that videos have used are in `assets/people-hd`.
 - `clips.csv` lists every clip with the names of who is in it, its start and end in the source video, its length, and a note on what happens in it.
 
 ## What was left out

@@ -17,6 +17,7 @@ const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const prepare = require('./lib/prepare');
 
 const args = process.argv.slice(2);
 const name = args[0] && !args[0].startsWith('--') ? args[0] : null;
@@ -33,6 +34,7 @@ const CRF = opt('crf', '20'), MAXRATE = opt('maxrate', '10M');
 const OUT = path.resolve(DIR, opt('out', `out/${name}.mp4`));
 const FRAMES = path.join(DIR, 'frames');
 const PAGE = 'file://' + path.join(DIR, 'index.html') + '?render=1' + (QUERY ? '&' + QUERY : '');
+prepare(DIR);
 
 async function openPage(browser, size) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });

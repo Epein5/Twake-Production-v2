@@ -1,14 +1,17 @@
-/* RNN k ho?: a 30-second vertical video in three bands. On top, a diagram explains recurrent
-   neural networks. At the bottom, the four characters from the Twake Production cartoon argue
-   about it, each shown by a clip while they speak. Between the two runs the caption of what is
-   being said, in Nepali written in Roman script.
+/* RNN k ho?: a 30-second vertical video split into two equal halves, each the full width.
+   The top half is a diagram explaining recurrent neural networks. The bottom half is footage of
+   the four characters from the Twake Production cartoon arguing about it: whoever is speaking
+   fills it. A band centred on the join between the halves carries the speaker's name and their
+   line, in Nepali written in Roman script.
    Every frame is a pure function of the time t (seconds); see ../lib/kit.js and ../render.js. */
 (() => {
 'use strict';
 
-const { W, TH, ctx, TAU, clamp, lerp, prog, eio, eo, eob, E, win, rad, rgba, plain, glowStroke, glowFill, mk, show } = window.Kit;
-const POS = TH.pos, NEG = TH.neg, ACC = TH.accent, INK = TH.ink, LIT = TH.lit, GRID = TH.grid;
+const { W, H, TH, ctx, TAU, clamp, lerp, prog, eio, eo, eob, E, win, rad, rgba, plain, glowStroke, glowFill, mk, show } = window.Kit;
+const POS = TH.pos, NEG = TH.neg, ACC = TH.accent, INK = TH.ink, LIT = TH.lit;
 const DURATION = 30;
+const BAND = { top: 868, bottom: 1052 };       // the caption band, centred on the join between the halves (y = 960)
+const FOOT = { y: BAND.bottom, h: H - BAND.bottom };      // where the footage shows: from under the band to the bottom
 const SP = window.SPRITES;
 const mix = (p, q, k) => [0, 1, 2].map(i => Math.round(lerp(p[i], q[i], k)));
 
@@ -19,9 +22,7 @@ const CAST = {
   sarki: { name: 'Sarki', color: ACC },
   bahun: { name: 'Bahun', color: [255, 186, 108] },
 };
-const ROSTER = ['muji', 'sere', 'sarki', 'bahun'];           // the order of the face pictures in sprites.js
-
-const LINES = [                                // [starts at, who, line, the same in English]; sprite sheets follow this order
+const LINES = [                                // [starts at, who, line, the same in English]; the footage in sprites.js follows this order
   [0.0, 'bahun', 'RNN pani normal neural network jastai ho. <b>Haina ho Sere?</b>', 'An RNN is just like a normal neural network. Isn\'t it, Sere?'],
   [3.8, 'sere', '<b>Haina!</b> Tyo le sabai ekai choti herxa. RNN le ek ek gardai padhxa.', 'No! That one looks at everything at once. An RNN reads one piece at a time.'],
   [8.4, 'sarki', 'Ani aghi ko kura yaad rakhdai janxa. Tyo yaad nai <b>hidden state</b> ho.', 'And it keeps remembering what came before as it goes. That memory is the hidden state.'],
@@ -36,59 +37,45 @@ const LINES = [                                // [starts at, who, line, the sam
 }));
 const lineAt = t => { let k = 0; LINES.forEach((l, i) => { if (t >= l.t) k = i; }); return k; };
 
-function load(src) {
-  const img = new Image();
-  img.ready = new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('missing ' + src)); });
-  img.src = src;
-  return img;
-}
-const sheets = SP.lines.map(l => load(l.file)), faces = SP.cast.map(load);
-
-/* ---------------------------------------------------- bottom: the characters */
-const CLIP = { x: 60, y: 1112, w: 536, h: 390 };
-function drawClip(t, k) {                      // the clip of whoever is speaking, with a screen-like finish over the tiny source
-  const { x, y, w, h } = CLIP, line = LINES[k], img = sheets[k];
-  const f = Math.min(SP.lines[k].frames - 1, Math.floor((t - line.t) * SP.fps));
-  ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 24); ctx.clip();
-  ctx.fillStyle = rgba(TH.panel, 1); ctx.fillRect(x, y, w, h);
-  if (img.complete && img.naturalWidth) {
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, (f % SP.cols) * SP.fw + 0.5, Math.floor(f / SP.cols) * SP.fh + 0.5, SP.fw - 1, SP.fh - 1, x, y, w, h);
+/* ----------------------------------------- bottom half: the character footage
+   One picture per frame of footage, loaded when it is needed and dropped again soon after. */
+const loaded = new Map();
+function footage(k, f) {
+  const key = k * 1000 + f;
+  if (!loaded.has(key)) {
+    const img = new Image();
+    img.src = `${SP.lines[k].dir}/${String(f + 1).padStart(3, '0')}.jpg`;
+    loaded.set(key, img.decode().then(() => img));
+    if (loaded.size > 24) loaded.delete(loaded.keys().next().value);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.17)';
-  for (let yy = y; yy < y + h; yy += 4) ctx.fillRect(x, yy, w, 1.5);
-  const shade = ctx.createRadialGradient(x + w / 2, y + h / 2, h * 0.4, x + w / 2, y + h / 2, w * 0.72);
-  shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.5)');
-  ctx.fillStyle = shade; ctx.fillRect(x, y, w, h);
-  ctx.restore();
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 24); glowStroke(rgba(CAST[line.who].color, 1), 4, 26);
+  return loaded.get(key);
 }
-function drawRoster(t, k) {                    // all four, with the speaker lit
-  const speaker = LINES[k].who, since = t - LINES[k].t;
-  ROSTER.forEach((id, row) => {
-    const on = id === speaker, a = on ? 1 : 0.42, x = 632, y = 1112 + row * 100, c = CAST[id].color;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.beginPath(); ctx.roundRect(x, y, 124, 90, 14); ctx.save(); ctx.clip();
-    if (faces[row].complete && faces[row].naturalWidth) ctx.drawImage(faces[row], x, y, 124, 90);
-    ctx.restore();
-    if (on) glowStroke(rgba(c, 1), 3.5, 18); else { ctx.lineWidth = 2; ctx.strokeStyle = rgba(INK, 0.5); ctx.stroke(); }
-    ctx.font = '700 28px "JetBrains Mono"'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.letterSpacing = '3px';
-    ctx.fillStyle = rgba(on ? c : INK, 1); ctx.fillText(CAST[id].name.toUpperCase(), x + 144, y + 34);
-    ctx.letterSpacing = '0px';
-    if (on) for (let b = 0; b < 4; b++) {      // a little level meter while they talk
-      const hgt = 6 + 16 * Math.abs(Math.sin(since * 9 + b * 1.7));
-      ctx.fillStyle = rgba(c, 0.95); ctx.fillRect(x + 146 + b * 11, y + 74 - hgt, 6, hgt);
-    }
-    ctx.restore();
-  });
+const footageFrame = (t, k) => Math.min(SP.lines[k].frames - 1, Math.floor((t - LINES[k].t) * SP.fps + 1e-6));
+
+function drawFootage(t, k, img) {
+  const push = 1 + 0.045 * (1 - eo(prog(t, LINES[k].t, LINES[k].t + 0.35))) * (k ? 1 : 0);      // a small push-in on every cut
+  ctx.save(); ctx.beginPath(); ctx.rect(0, FOOT.y, W, FOOT.h); ctx.clip();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.translate(W / 2, FOOT.y + FOOT.h / 2); ctx.scale(push, push);
+  ctx.drawImage(img, -W / 2, -FOOT.h / 2, W, FOOT.h);
+  ctx.restore();
+  const shade = ctx.createRadialGradient(W / 2, FOOT.y + 380, 420, W / 2, FOOT.y + 380, 900);   // darker toward the corners
+  shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = shade; ctx.fillRect(0, FOOT.y, W, FOOT.h);
+}
+function drawBand(k) {                         // the caption band on the join, edged in the speaker's colour
+  const c = CAST[LINES[k].who].color;
+  ctx.fillStyle = rgba(TH.panel, 0.95); ctx.fillRect(0, BAND.top, W, BAND.bottom - BAND.top);
+  ctx.fillStyle = rgba(c, 0.1); ctx.fillRect(0, BAND.top, W, BAND.bottom - BAND.top);
+  for (const y of [BAND.top, BAND.bottom]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); glowStroke(rgba(c, 1), 3.5, 20); }
 }
 
-/* ------------------------------------------------------ top: the explainer
+/* --------------------------------------------------- top half: the explainer
    A sentence goes into a network word by word. First one cell, then the same cell drawn once
    per word, then a longer sentence that pushes the first word out of its memory. */
 const WORDS = ['Bahun', 'le', 'bakhra', 'bokxa', 'ani', 'ghar', 'tira', 'janxa'];
 const HUES = [POS, NEG, ACC, LIT, [255, 170, 90], [170, 140, 255], [90, 230, 190], [255, 225, 110]];
-const TOK_Y = 398, CELL_Y = 612, BAR = { x: 300, y: 792, w: 480, h: 38 }, PITCH = 250, X0 = 165;
+const TOK_Y = 392, CELL_Y = 580, BAR = { x: 300, y: 744, w: 480, h: 38 }, PITCH = 250, X0 = 165;
 const ONCE = [0.5, 2.2];                       // a normal network: all four words go in together
 const READ = [4.9, 5.7, 6.5, 7.3];             // an RNN: one word at a time
 const KEEP = [9.6, 10.4, 11.2, 12.0];          // the same again, now showing what it remembers
@@ -127,8 +114,7 @@ function drawExplainer(t) {
   const tinted = E(t, 13.6, 14.4) * (1 - E(t, 16.8, 17.6));                                   // "are these different networks?"
   const sweep = prog(t, 18.0, 20.2);                                                          // the memory handed along the chain
 
-  // which words are being read right now
-  const reading = WORDS.map((_, i) => {
+  const reading = WORDS.map((_, i) => {        // how far each word is into being read, or -1
     let k = -1;
     if (i < 4) for (const t0 of ONCE) if (t >= t0 && t <= t0 + 0.7) k = (t - t0) / 0.7;
     const t1 = i < 4 ? [READ[i], KEEP[i]] : [MORE[i - 4]];
@@ -153,7 +139,7 @@ function drawExplainer(t) {
   }
   const loop = E(t, 8.6, 9.2) * (1 - unroll);              // one cell feeding itself
   if (loop > 0) {
-    ctx.beginPath(); ctx.moveTo(540 + 96, CELL_Y + 78); ctx.bezierCurveTo(540 + 96, CELL_Y + 160, 540 - 96, CELL_Y + 160, 540 - 96, CELL_Y + 84);
+    ctx.beginPath(); ctx.moveTo(540 + 96, CELL_Y + 78); ctx.bezierCurveTo(540 + 96, CELL_Y + 152, 540 - 96, CELL_Y + 152, 540 - 96, CELL_Y + 84);
     glowStroke(rgba(ACC, loop), 4, 14);
     ctx.beginPath(); ctx.moveTo(540 - 96, CELL_Y + 76); ctx.lineTo(540 - 107, CELL_Y + 96); ctx.lineTo(540 - 85, CELL_Y + 96); ctx.closePath(); ctx.fillStyle = rgba(ACC, loop); ctx.fill();
   }
@@ -188,11 +174,11 @@ function drawExplainer(t) {
   if (sweep > 0 && sweep < 1) pulse(xOf(0), CELL_Y, xOf(3), CELL_Y, sweep, ACC);
 
   // labels under the cells
-  label(LABELS.apart.text, 540, CELL_Y + 104, INK, shown(t, LABELS.apart));
-  label(LABELS.same.text, 540, CELL_Y + 104, ACC, shown(t, LABELS.same));
+  label(LABELS.apart.text, 540, CELL_Y + 100, INK, shown(t, LABELS.apart));
+  label(LABELS.same.text, 540, CELL_Y + 100, ACC, shown(t, LABELS.same));
   const lstm = eob(prog(t, LABELS.lstm.a, LABELS.lstm.a + 0.5));
   if (lstm > 0) {
-    ctx.save(); ctx.translate(540, CELL_Y + 104); ctx.scale(lstm, lstm);
+    ctx.save(); ctx.translate(540, CELL_Y + 100); ctx.scale(lstm, lstm);
     ctx.beginPath(); ctx.roundRect(-262, -34, 138, 68, 18); glowFill(rgba(ACC, 1), 24);
     label('LSTM', -193, 1, TH.panel, 1, 36);
     label('lamo yaad rakhxa', -104, 1, ACC, 1, 30, 'left');
@@ -213,44 +199,46 @@ function drawExplainer(t) {
     });
     ctx.restore();
     ctx.beginPath(); ctx.roundRect(BAR.x, BAR.y, BAR.w, BAR.h, 12); ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(INK, 0.6 * barA); ctx.stroke();
-    label(LABELS.state.text, 540, BAR.y + 66, INK, 0.85 * shown(t, LABELS.state));
+    label(LABELS.state.text, 540, BAR.y + 68, INK, 0.85 * shown(t, LABELS.state));
     const gone = shown(t, LABELS.forgot);
     if (gone > 0) {                            // point at the left end, where the first word used to be
       ctx.beginPath(); ctx.moveTo(BAR.x + 4, BAR.y + BAR.h + 8); ctx.lineTo(BAR.x - 8, BAR.y + BAR.h + 28); ctx.lineTo(BAR.x + 16, BAR.y + BAR.h + 28); ctx.closePath();
       ctx.fillStyle = rgba(NEG, gone); ctx.fill();
-      label(LABELS.forgot.text, BAR.x + 30, BAR.y + 66, NEG, gone, 30, 'left');
+      label(LABELS.forgot.text, BAR.x + 30, BAR.y + 68, NEG, gone, 30, 'left');
     }
   }
 }
 
 /* ------------------------------------------------------------- one frame */
 const title = mk('title', '<b>RNN</b> k ho?');
-const camera = t => ({ el: rad(34), az: rad(lerp(-5, 5, t / DURATION)), S: 46, cx: 540, cy: 1250, zt: 0, dist: 40 });
+const camera = t => ({ el: rad(34), az: rad(lerp(-5, 5, t / DURATION)), S: 46, cx: 540, cy: 720, zt: 0, dist: 40 });
+let newest = 0;
 
 function render(t) {
-  const k = lineAt(t);
-  window.Kit.begin(camera(t));
-  window.Kit.dress();
-  for (const y of [890, 1098]) {               // the lines that set the caption band apart
-    ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(960, y); ctx.lineWidth = 1.5; ctx.strokeStyle = rgba(GRID, 0.42); ctx.stroke();
-  }
-  drawExplainer(t);
-  drawClip(t, k);
-  drawRoster(t, k);
-  window.Kit.end(t);
-  show(title, 1);
-  LINES.forEach((line, i) => {
-    const a = i === 0 ? 1 - prog(t, line.end - 0.1, line.end) : win(t, line.t, line.end, 0.12, 0.1);
-    show(line.tag, a); show(line.el, a, (1 - eo(prog(t, line.t, line.t + 0.25))) * (i ? 10 : 0));
+  const k = lineAt(t), f = footageFrame(t, k), turn = ++newest;
+  if (f + 1 < SP.lines[k].frames) footage(k, f + 1);         // have the next picture on its way
+  return footage(k, f).then(img => {
+    if (turn !== newest) return;               // a later frame was asked for while this one was loading
+    window.Kit.begin(camera(t));
+    window.Kit.dress();
+    drawExplainer(t);
+    drawFootage(t, k, img);
+    drawBand(k);
+    window.Kit.end(t);
+    show(title, 1);
+    LINES.forEach((line, i) => {
+      const a = i === 0 ? 1 - prog(t, line.end - 0.1, line.end) : win(t, line.t, line.end, 0.12, 0.1);
+      show(line.tag, a); show(line.el, a, (1 - eo(prog(t, line.t, line.t + 0.25))) * (i ? 10 : 0));
+    });
   });
 }
 
 window.Kit.start({
   duration: DURATION,
-  ready: Promise.all([...sheets, ...faces].map(img => img.ready)),
+  ready: footage(0, 0),
   music: { file: '../../assets/music/krishna-theme-flute-cover.m4a', start: 11, volume: 0.6 },
-  meta: { title: 'RNN k ho?', topic: 'Recurrent neural networks', language: 'Nepali in Roman script', format: 'character duel',
-          cast: ROSTER.map(id => CAST[id].name), music: 'krishna-theme-flute-cover.m4a' },
+  meta: { title: 'RNN k ho?', topic: 'Recurrent neural networks', language: 'Nepali in Roman script', format: 'character duel, split screen',
+          cast: Object.values(CAST).map(c => c.name), music: 'krishna-theme-flute-cover.m4a' },
   timeline: [
     { kind: 'title', start: 0, end: DURATION, text: 'RNN k ho?', data: { english: 'What is an RNN?' } },
     ...LINES.map((l, i) => ({ kind: 'caption', start: l.t, end: l.end, text: plain(l.html),

@@ -144,8 +144,9 @@ function start({ duration, meta, timeline, render, ready, music }) {
   const fadeEl = document.getElementById('fade');
   const renderAt = time => {
     const t = clamp(time, 0, duration);
-    render(t);
+    const drawn = render(t);                 // a promise when the frame has to wait for a picture to load
     if (fadeEl) { fadeEl.style.zIndex = 10; fadeEl.style.opacity = prog(t, duration - 0.4, duration - 0.05).toFixed(3); }
+    return drawn;
   };
   window.META = { ...meta, theme: THEME };
   window.TIMELINE = timeline;
