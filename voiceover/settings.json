@@ -18,22 +18,22 @@
   "voices": {
     "Muji": {
       "spoken": "मुजी",
-      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "elevenlabs": { "id": "TX3LPaxmHKxFdv7VOQHJ", "name": "Liam", "speed": 1.1 },
       "fish": {"id": "b1bd8f9991ce49cf803868292d6e3a09", "name": "युवा नेपाली वक्ता", "speed": 1.12}
     },
     "Sere": {
       "spoken": "सेरे",
-      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "elevenlabs": { "id": "IKne3meq5aSn9XLyUdCD", "name": "Charlie", "speed": 1.1 },
       "fish": {"id": "dd6098ad65944943b204da2bb33e8499", "name": "सुमन Suman", "speed": 1.12}
     },
     "Sarki": {
       "spoken": "सार्की",
-      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "elevenlabs": { "id": "bIHbv24MWmeRgasZH58o", "name": "Will", "speed": 1.1 },
       "fish": {"id": "ac2afafc6537460dbe68917050f6dee9", "name": "kishan", "speed": 1.12}
     },
     "Bahun": {
       "spoken": "बाहुन",
-      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "elevenlabs": { "id": "JBFqnCBsd6RMkjVDRZzb", "name": "George", "speed": 1.1 },
       "fish": {"id": "f86018b815414794b07efbe52a9134b1", "name": "गम्भीर पुरुष", "speed": 1.12}
     }
   }

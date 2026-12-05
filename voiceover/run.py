@@ -275,7 +275,7 @@ def speak(text, speaker, engine):
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice['id']}?output_format=pcm_24000"
         head = {'xi-api-key': secret('ELEVEN_LABS_API_KEY', 'ELEVENLABS_API_KEY'), 'Content-Type': 'application/json'}
         body = {'text': text, 'model_id': engine['model'], 'language_code': 'ne', 'voice_settings': SETTINGS.get('elevenlabs', {})}
-        tempo, refused = voice.get('speed', 1), (400, 401, 402, 403)
+        tempo, refused = voice.get('speed', 1), (400, 401, 402, 403, 404)        # no credit left, a plan that does not allow it, or a voice that is gone
     else:
         url = 'https://api.fish.audio/v1/tts'
         head = {'Authorization': f"Bearer {secret('FISHAUDIO_API_KEY', 'FISH_AUDIO_API_KEY')}", 'Content-Type': 'application/json', 'model': engine['model']}
