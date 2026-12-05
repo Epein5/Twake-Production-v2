@@ -3,7 +3,7 @@
 
     python3 voiceover/run.py rnn              build voiceover/work/rnn/rnn-vulgar.mp4
     python3 voiceover/run.py rnn --save       also store it in Supabase
-    python3 voiceover/run.py rnn --no-voice   captions only, no speech (needs no Fish Audio key)
+    python3 voiceover/run.py rnn --no-voice   captions only, no speech (needs no speech key)
     python3 voiceover/run.py rnn --fresh      ignore lines and audio kept from an earlier run
     python3 voiceover/run.py rnn --verbose    print the rewritten lines (leave off in public logs)
 
@@ -11,8 +11,9 @@ What it does:
   0. Downloads the published MP4 and its subtitle lines from Supabase.
   1. Has the language model rewrite every line (prompt.md sets the tone) as a caption for the
      screen, then asks it to spell those captions in Devanagari for the voice to read.
-  2. Has Fish Audio say each line in its character's voice (settings.json). One speech model
-     voices the whole video, so a character sounds the same from line to line.
+  2. Has ElevenLabs, or failing that Fish Audio, say each line in its character's voice
+     (settings.json). One speech model voices the whole video, so a character sounds the same
+     from line to line.
   3. Gives every line the time it takes to say. The stretch of video under a line is slowed down
      or sped up to match, so no line is cut short and no two overlap. The video's length changes.
   4. Writes the captions into the video's blank band, a readable piece at a time, lays the music
@@ -20,7 +21,7 @@ What it does:
   5. With --save, uploads the result and records it.
 
 Needs ffmpeg with the Inter font installed, and these in the environment:
-SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY, FISHAUDIO_API_KEY.
+SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY, and ELEVEN_LABS_API_KEY or FISHAUDIO_API_KEY.
 """
 import array
 import datetime
@@ -250,32 +251,53 @@ def rewrite(lines, about):
 
 # ----------------------------------------------------------------- 2. voices
 class NoCredit(Exception):
-    """The account cannot pay for this speech model."""
+    """The account cannot use this speech model: no credit left, or the plan does not allow the model or the voice."""
 
 
-def speak(text, speaker, model):
-    """One line of speech from Fish Audio, as 16-bit mono samples at RATE."""
-    voice = SETTINGS['voices'][speaker]
-    body = {'text': text, 'reference_id': voice['id'], 'format': 'wav', 'sample_rate': RATE, 'latency': 'normal',
-            'prosody': {'speed': voice.get('speed', 1), 'volume': 0}}
-    head = {'Authorization': f"Bearer {secret('FISHAUDIO_API_KEY', 'FISH_AUDIO_API_KEY')}", 'Content-Type': 'application/json', 'model': model}
+PROVIDERS = {'elevenlabs': 'ElevenLabs', 'fish': 'Fish Audio'}
+ELEVEN_TAGS = {'laughing': 'laughs', 'shouting': 'shouts', 'whispering': 'whispers', 'sighing': 'sighs'}   # ElevenLabs' words for the mood cues
+
+
+def to_samples(data, tempo=1.0):
+    """Any audio the provider sent, as 16-bit mono samples at RATE."""
+    args = ['-f', 's16le', '-ar', '24000', '-ac', '1'] if data[:4] != b'RIFF' else []       # ElevenLabs sends bare samples at 24 kHz
+    done = subprocess.run(['ffmpeg', '-loglevel', 'error', *args, '-i', 'pipe:0', *(['-af', f'atempo={tempo}'] if tempo != 1 else []),
+                           '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'], input=data, capture_output=True)
+    return done.stdout if done.returncode == 0 and len(done.stdout) > RATE // 2 else b''
+
+
+def speak(text, speaker, engine):
+    """One line of speech, as 16-bit mono samples at RATE."""
+    voice, name = SETTINGS['voices'][speaker][engine['provider']], PROVIDERS[engine['provider']]
+    if engine['provider'] == 'elevenlabs':
+        # The newest models take no speed, so a voice's speed is applied afterwards. Samples above 24 kHz need a higher plan.
+        text = re.sub(r'^\[(\w+)\]', lambda m: f'[{ELEVEN_TAGS.get(m.group(1), m.group(1))}]', text)
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice['id']}?output_format=pcm_24000"
+        head = {'xi-api-key': secret('ELEVEN_LABS_API_KEY', 'ELEVENLABS_API_KEY'), 'Content-Type': 'application/json'}
+        body = {'text': text, 'model_id': engine['model'], 'language_code': 'ne', 'voice_settings': SETTINGS.get('elevenlabs', {})}
+        tempo, refused = voice.get('speed', 1), (400, 401, 402, 403)
+    else:
+        url = 'https://api.fish.audio/v1/tts'
+        head = {'Authorization': f"Bearer {secret('FISHAUDIO_API_KEY', 'FISH_AUDIO_API_KEY')}", 'Content-Type': 'application/json', 'model': engine['model']}
+        body = {'text': text, 'reference_id': voice['id'], 'format': 'wav', 'sample_rate': RATE, 'latency': 'normal',
+                'prosody': {'speed': voice.get('speed', 1), 'volume': 0}}
+        tempo, refused = 1, (401, 402)
     problem = ''
     for attempt in range(6):
-        status, data = http('POST', 'https://api.fish.audio/v1/tts', head, body, timeout=180)
-        if status == 200 and data[:4] == b'RIFF':
-            done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
-                                  input=data, capture_output=True)
-            if done.returncode == 0 and len(done.stdout) > RATE // 2:
-                return done.stdout
+        status, data = http('POST', url, head, body, timeout=180)
+        if status == 200:
+            samples = to_samples(data, tempo)
+            if samples:
+                return samples
             problem = 'the audio came back empty'
         else:
             problem = f'{status}: {said(data)}'
-            if status == 402:
+            if status in refused:
                 raise NoCredit(problem)
-            if status not in (0, 200, 408, 429, 500, 502, 503, 504):
+            if status not in (0, 408, 429, 500, 502, 503, 504):
                 break                              # a refusal that waiting will not change
         time.sleep(min(3 * 2 ** attempt, 40))      # too many requests at once, or a passing fault: wait and try again
-    raise SystemExit(f'Fish Audio could not say a line ({problem})')
+    raise SystemExit(f'{name} could not say a line ({problem})')
 
 
 def tidy(pcm):
@@ -293,16 +315,17 @@ def tidy(pcm):
     return array.array('h', (int(v * gain) for v in s))
 
 
-def voice_line(line, new, model, work, fresh):
+def voice_line(line, new, engine, work, fresh):
     """Speaks one line, whole. Returns (wav path, details)."""
-    voice = SETTINGS['voices'][line['speaker']]
+    voice = SETTINGS['voices'][line['speaker']][engine['provider']]
     path, note = work / f"line{line['n']:02d}.wav", work / f"line{line['n']:02d}.json"
-    want = {'say': new['say'], 'voice': voice['id'], 'model': model, 'speed': voice.get('speed', 1)}
+    want = {'say': new['say'], 'voice': voice['id'], 'voice_name': voice.get('name'), 'model': f"{engine['provider']}/{engine['model']}",
+            'speed': voice.get('speed', 1), **({'settings': SETTINGS.get('elevenlabs', {})} if engine['provider'] == 'elevenlabs' else {})}
     if path.exists() and note.exists() and not fresh:
         kept = json.loads(note.read_text())
         if all(kept.get(k) == v for k, v in want.items()):
             return path, kept
-    samples = tidy(speak(new['say'], line['speaker'], model))
+    samples = tidy(speak(new['say'], line['speaker'], engine))
     if len(samples) < RATE // 5:
         raise SystemExit(f"line {line['n']} came back silent")
     with wave.open(str(path), 'wb') as out:
@@ -316,13 +339,17 @@ def voice_line(line, new, model, work, fresh):
 
 
 def voice_all(lines, new, work, fresh):
-    """Every line spoken by one speech model: the first in the settings that the account can use."""
-    for model in SETTINGS['tts_models']:
+    """Every line spoken by one speech model: the first in the settings that the account can use. Returns (its name, the lines)."""
+    for engine in SETTINGS['tts']:
+        label = f"{engine['provider']}/{engine['model']}"
+        if not all(SETTINGS['voices'][l['speaker']].get(engine['provider'], {}).get('id') for l in lines):
+            print(f'  {label}: skipped, a character has no voice for it in settings.json')
+            continue
         try:
-            return model, [voice_line(line, new[line['n']], model, work, fresh) for line in lines]
-        except NoCredit:
-            print(f'  {model}: the Fish Audio account has no credit for it; using the next speech model for the whole video')
-    raise SystemExit('no speech model in settings.json could be used: add API credit at Fish Audio, or list a free model')
+            return label, [voice_line(line, new[line['n']], engine, work, fresh) for line in lines]
+        except NoCredit as why:
+            print(f"  {label}: the account cannot use it ({str(why).split(':')[0]}); using the next speech model for the whole video")
+    raise SystemExit('no speech model in settings.json could be used: add credit at ElevenLabs or Fish Audio, or list a free model')
 
 
 # ---------------------------------------------------------------- 3. timing
@@ -504,7 +531,6 @@ def save(name, video, lines, new, shown, model, out, loudness, total):
     if size > LIMIT:
         raise SystemExit(f'{out.name} is {size / 1e6:.0f} MB; the bucket takes at most 50 MiB')
     slug, now = f"{name}-{SETTINGS['suffix']}", datetime.datetime.now(datetime.timezone.utc).isoformat()
-    voices = SETTINGS['voices']
     supabase('POST', f'/storage/v1/object/videos/{slug}.mp4', out.read_bytes(), {'Content-Type': 'video/mp4', 'x-upsert': 'true'})
     row = supabase('POST', '/rest/v1/videos?on_conflict=slug', {
         'slug': slug, 'title': video['title'], 'topic': video['topic'], 'theme': video['theme'], 'duration_seconds': round(total, 3),
@@ -517,12 +543,12 @@ def save(name, video, lines, new, shown, model, out, loudness, total):
         'video_id': row['id'], 'kind': 'voiceover', 'position': k, 'start_seconds': round(line['new_start'], 3), 'end_seconds': round(line['new_end'], 3),
         'text': new[line['n']]['caption'],
         'data': {'speaker': line['speaker'], 'say': new[line['n']]['say'], 'original': line['text'], 'english': line['english'],
-                 'voice': voices[line['speaker']]['id'], 'voice_name': voices[line['speaker']].get('name'), 'model': model,
+                 'voice': line.get('voice', {}).get('voice'), 'voice_name': line.get('voice', {}).get('voice_name'), 'model': model,
                  'seconds': line.get('seconds'), 'source_start': line['start'], 'source_end': line['end'], 'shown': shown[line['n']]},
     } for k, line in enumerate(lines)])
     supabase('POST', '/rest/v1/voiceovers?on_conflict=source_video_id,style', {
         'video_id': row['id'], 'source_video_id': video['id'], 'style': SETTINGS['suffix'], 'llm_model': SETTINGS['llm_model'],
-        'tts_model': f'fish-audio/{model}' if model else None, 'voices': {who: v['id'] for who, v in voices.items()},
+        'tts_model': model, 'voices': {l['speaker']: l['voice'].get('voice') for l in lines if l.get('voice')},
         'loudness_lufs': loudness, 'line_count': len(lines), 'updated_at': now,
     }, {'Prefer': 'resolution=merge-duplicates'})
     return row['id']
@@ -590,9 +616,9 @@ def main():
     if '--no-voice' not in flags:
         model, voiced = voice_all(lines, new, work, fresh)
         for line, (path, details) in zip(lines, voiced):
-            line['seconds'] = details['seconds']
+            line['seconds'], line['voice'] = details['seconds'], details
             spoken.append((line, path))
-        print(f'  voices by Fish Audio {model}')
+        print(f'  voices by {model}')
     pieces, total = lay_out(lines, duration, fps, bool(spoken))
     for piece in pieces:
         if 'line' in piece and spoken:

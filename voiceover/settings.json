@@ -1,18 +1,40 @@
 {
   "llm_model": "x-ai/grok-4.3",
-  "tts_models": ["s3-pro", "s2.1-pro-free"],
+  "tts": [
+    { "provider": "elevenlabs", "model": "eleven_v4" },
+    { "provider": "elevenlabs", "model": "eleven_v3" },
+    { "provider": "fish", "model": "s3-pro" },
+    { "provider": "fish", "model": "s2.1-pro-free" }
+  ],
+  "elevenlabs": { "stability": 0.4, "similarity_boost": 0.75 },
   "suffix": "vulgar",
   "extra_words": [6, 12],
   "min_gaali": 4,
-  "comebacks": { "who": ["Bahun"], "words": 12 },
+  "comebacks": {"who": ["Bahun"], "words": 12},
   "mood_cues": ["laughing", "angry", "excited", "shouting", "whispering", "sighing"],
-  "stretch": { "fastest": 0.8, "warn": 1.6 },
+  "stretch": {"fastest": 0.8, "warn": 1.6},
   "music_under_voice": 0.6,
   "loudness_lufs": -14,
   "voices": {
-    "Muji": { "spoken": "मुजी", "id": "b1bd8f9991ce49cf803868292d6e3a09", "name": "युवा नेपाली वक्ता", "speed": 1.12 },
-    "Sere": { "spoken": "सेरे", "id": "dd6098ad65944943b204da2bb33e8499", "name": "सुमन Suman", "speed": 1.12 },
-    "Sarki": { "spoken": "सार्की", "id": "ac2afafc6537460dbe68917050f6dee9", "name": "kishan", "speed": 1.12 },
-    "Bahun": { "spoken": "बाहुन", "id": "f86018b815414794b07efbe52a9134b1", "name": "गम्भीर पुरुष", "speed": 1.12 }
+    "Muji": {
+      "spoken": "मुजी",
+      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "fish": {"id": "b1bd8f9991ce49cf803868292d6e3a09", "name": "युवा नेपाली वक्ता", "speed": 1.12}
+    },
+    "Sere": {
+      "spoken": "सेरे",
+      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "fish": {"id": "dd6098ad65944943b204da2bb33e8499", "name": "सुमन Suman", "speed": 1.12}
+    },
+    "Sarki": {
+      "spoken": "सार्की",
+      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "fish": {"id": "ac2afafc6537460dbe68917050f6dee9", "name": "kishan", "speed": 1.12}
+    },
+    "Bahun": {
+      "spoken": "बाहुन",
+      "elevenlabs": { "id": "", "name": "", "speed": 1.0 },
+      "fish": {"id": "f86018b815414794b07efbe52a9134b1", "name": "गम्भीर पुरुष", "speed": 1.12}
+    }
   }
 }
