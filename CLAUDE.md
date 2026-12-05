@@ -46,4 +46,4 @@
 - `assets/people/` holds silent clips of the characters from the Twake Production cartoon, one folder per character (`muji`, `sere`, `sarki`, `bahun`) and one per group that shares the frame (`muji+sere`). `assets/people/README.md` says who is who, and `clips.csv` lists where each clip sits in the source video.
 - Clips of people are stored without audio.
 - `assets/people-hd/` holds sharpened, four-times-larger copies of the clips that videos have used. Show footage from there, never the 144p originals. `python3 assets/upscale.py <clip>` adds one; it needs PyTorch (`pip install torch --index-url https://download.pytorch.org/whl/cpu`).
-- `assets/music/krishna-theme-flute-cover.m4a` is the background music for videos. `assets/music/README.md` says where it came from.
+- `assets/music/bahun-ko-khasi-bgm.m4a` is the background music for videos: use `music: { file: '../../assets/music/bahun-ko-khasi-bgm.m4a', start: 0, volume: 0.36 }`. `assets/music/README.md` says where it came from.

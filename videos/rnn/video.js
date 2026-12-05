@@ -235,9 +235,9 @@ function render(t) {
 window.Kit.start({
   duration: DURATION,
   ready: footage(0, 0),
-  music: { file: '../../assets/music/krishna-theme-flute-cover.m4a', start: 11, volume: 0.6 },
+  music: { file: '../../assets/music/bahun-ko-khasi-bgm.m4a', start: 0, volume: 0.36 },
   meta: { title: 'RNN k ho?', topic: 'Recurrent neural networks', language: 'Nepali in Roman script', format: 'character duel, split screen',
-          cast: Object.values(NAMES), music: 'krishna-theme-flute-cover.m4a', caption_band: [BAND.top, BAND.bottom] },
+          cast: Object.values(NAMES), music: 'bahun-ko-khasi-bgm.m4a', caption_band: [BAND.top, BAND.bottom] },
   timeline: [
     { kind: 'title', start: 0, end: DURATION, text: 'RNN k ho?', data: { english: 'What is an RNN?' } },
     ...LINES.map(l => ({ kind: 'caption', start: l.t, end: l.end, text: l.text,
