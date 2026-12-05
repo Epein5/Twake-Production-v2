@@ -42,15 +42,19 @@ HERE = pathlib.Path(__file__).resolve().parent
 SETTINGS = json.loads((HERE / 'settings.json').read_text())
 PROMPT = (HERE / 'prompt.md').read_text().strip()
 CUES = SETTINGS.get('mood_cues') or []
-GAALI = re.search(r'^Gaali to use.*\n(.+)$', PROMPT, re.M)        # the prompt's own list, on the line under that heading
-GAALI = [g.strip(' .').lower() for g in GAALI.group(1).split(',') if g.strip(' .')] if GAALI else []
+GAALI = re.search(r'^Gaali to use.*\n((?:.+\n)+)', PROMPT + '\n', re.M)     # the prompt's own lists: the lines under that heading
+GAALI = [[g.strip(' .').lower() for g in row.split(':')[-1].split(',') if g.strip(' .')] for row in GAALI.group(1).splitlines()] if GAALI else []
+NAMES = GAALI[0] if GAALI else []                                         # the first list holds what a friend is called; hands are dealt from it
+GAALI = sorted({tuple(g.split()) for row in GAALI for g in row}, key=len, reverse=True)
+PROMPT_WORDS = ' '.join(re.findall(r'[a-z]+', PROMPT.lower()))             # to catch a line that copies the prompt's examples
 FORMAT = '''
 
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
 {"lines": [{"n": 1, "caption": "..."}]}
-- "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": the words you add are gaali.
-- "use" names gaali this line must have, so that the swearing changes from line to line. Add others next to them.
+- "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": what you add is gaali, roast and comeback.
+- "pick" is this line's hand of names to call the friend: use one or two of them and add other gaali around them. Every line gets a different hand, so the swearing changes from line to line.
 - A line marked "fixed" is a catchphrase: return it exactly as it is.
+- A line marked "comeback" opens with a comeback, then says its own line. No other line has one.
 - A line that comes with "last_try" and "problem" was written before and broke a rule: write it again so that the problem is gone.
 - Return every line you were given, each with the "n" it came with.'''
 SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
@@ -116,14 +120,15 @@ def clean_say(say):
     return (f'[{cue}] ' if cue in CUES else '') + words
 
 
-def ask(system, payload, temperature, field, wrong):
+def ask(system, payload, temperature, field, wrong, wrong_together=None):
     """One text for every line from the language model: ({n: text}, {n: what is still wrong with it}).
 
-    `wrong(line, text)` says what is wrong with a text, or returns nothing. Lines that come back wrong are sent
-    again on their own, each with the last try and the reason, twice at most. The lines that were right are kept."""
+    `wrong(line, text)` says what is wrong with a text, or returns nothing; `wrong_together(lines, {n: text})` does the
+    same for what only shows across lines. Lines that come back wrong are sent again on their own, each with the
+    last try and the reason, four times at most. The lines that were right are kept."""
     head = {'Authorization': f"Bearer {secret('OPENROUTER_API_KEY', 'OPENROUTER_KEY')}", 'Content-Type': 'application/json'}
     todo, got, bad, problem = payload['lines'], {}, {}, ''
-    for _ in range(3):
+    for _ in range(5):
         send = {**payload, 'lines': [{**l, **({'last_try': got[l['n']], 'problem': bad[l['n']]} if l['n'] in bad else {})} for l in todo]}
         body = {'model': SETTINGS['llm_model'], 'temperature': temperature, 'response_format': {'type': 'json_object'},
                 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(send, ensure_ascii=False)}]}
@@ -143,12 +148,52 @@ def ask(system, payload, temperature, field, wrong):
             continue
         got.update({l['n']: out[l['n']] for l in todo})
         bad = {l['n']: why for l in todo if (why := wrong(l, out[l['n']]))}
+        for n, why in (wrong_together(payload['lines'], got) if wrong_together else {}).items():
+            if n in out and n not in bad:          # only a line that was just written is sent back
+                bad[n] = why
         todo = [l for l in todo if l['n'] in bad]
         if not todo:
             break
     if len(got) < len(payload['lines']):
         raise SystemExit(f'the language model did not return usable lines: {problem}')
     return got, bad
+
+
+def gaali_in(text):
+    """How many of the prompt's swear words a caption has, counting "randi ko xora" once and not three times."""
+    words, i, count = re.findall(r'[a-z]+', text.lower()), 0, 0
+    while i < len(words):
+        hit = next((g for g in GAALI if tuple(words[i:i + len(g)]) == g), None)
+        count, i = count + bool(hit), i + (len(hit) if hit else 1)
+    return count
+
+
+def deal(name, asks, hand=3):
+    """Gives every line a hand of the prompt's names to choose from, a different one each time.
+
+    Asked to choose freely from the whole list, the model puts the same two on every line. The same video always gets the same deal."""
+    deck = random.Random(name).sample(NAMES, len(NAMES))
+    for i, ask in enumerate(a for a in asks if not a.get('fixed') and deck):
+        ask['pick'] = [deck[(2 * i + k) % len(deck)] for k in range(min(hand, len(deck)))]
+
+
+def worn_out(lines, got):
+    """The lines that lean on a pair of words the lines before them have used up: {n: why}.
+
+    Left alone, the model opens every line the same way and hangs the same insult on each. A pair of words
+    that the line's own text does not have may come back in a quarter of the lines, and no more."""
+    limit, seen, bad = max(2, len(lines) // 4), {}, {}
+    for l in lines:
+        if l.get('fixed'):
+            continue
+        words, own = re.findall(r'[a-z]+', got[l['n']].lower()), re.findall(r'[a-z]+', l['text'].lower())
+        pairs = set(zip(words, words[1:])) - set(zip(own, own[1:]))
+        over = sorted(p for p in pairs if seen.get(p, 0) >= limit)
+        if over:
+            bad[l['n']] = f'"{" ".join(over[0])}" is in {seen[over[0]]} lines before this one already: say it another way here'
+        for p in pairs:
+            seen[p] = seen.get(p, 0) + 1
+    return bad
 
 
 def caption_problem(line, text):
@@ -159,13 +204,22 @@ def caption_problem(line, text):
         return ''
     words = len(text.split())
     if words < line['min_words']:
-        return f'too tame, {words} words: use at least {line["min_words"]}, the added ones being gaali in more than one place'
+        return f'too tame, {words} words: use at least {line["min_words"]}, the added ones being gaali, roast or comeback'
     if words > line['max_words'] + 1:
         return f'too long, {words} words: {line["max_words"]} at most, with nothing the line says left out'
-    if line.get('use') and not any(g in text.lower() for g in line['use']):
-        return f'none of the gaali in "use" is there: {", ".join(line["use"])}'
-    if words > 8 and not re.search(r'[,.!?].', text):
-        return 'no punctuation: write sentences with commas, full stops and question marks'
+    if GAALI and gaali_in(text) < SETTINGS.get('min_gaali', 0):
+        return f'too tame, {gaali_in(text)} gaali: every line has at least {SETTINGS["min_gaali"]}, in strings and in more than one place'
+    alone = [w for w in re.findall(r'(?:^|[.!?])\s*([A-Za-z]+)[.!?]', text) if not re.search(rf'(?:^|[.!?])\s*{w}[.!?]', line['text'], re.I)]
+    if alone:
+        return f'"{alone[0]}" stands alone as its own sentence: put it inside a sentence'
+    if len(re.findall(r'[,.!?]', text)) < words // 12:
+        return 'hardly any punctuation: a comma, full stop or question mark every ten words or so'
+    if line.get('pick') and not any(f' {g} ' in f" {' '.join(re.findall(r'[a-z]+', text.lower()))} " for g in line['pick']):
+        return f'none of this line\'s "pick" is there: {", ".join(line["pick"])}'
+    said, own = re.findall(r'[a-z]+', text.lower()), ' '.join(re.findall(r'[a-z]+', line['text'].lower()))
+    copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
+    if copied:
+        return f'"{copied}" is copied from the examples you were shown: they only show the shape, make up your own'
     for name in SETTINGS['voices']:                # "muji" is also a swear word, so that name cannot be checked
         there, was = re.search(rf'\b{name}\b', text, re.I), re.search(rf'\b{name}\b', line['text'], re.I)
         if was and not there:
@@ -186,7 +240,7 @@ def rewrite(lines, about):
 
     Two requests. The first writes the captions, in Roman letters. The second spells those same captions in Devanagari for the voice.
     Asked for both at once, the model mixes the two scripts."""
-    captions, bad = ask(PROMPT + FORMAT, {'video': about, 'lines': lines}, 0.9, 'caption', caption_problem)
+    captions, bad = ask(PROMPT + FORMAT, {'video': about, 'lines': lines}, 0.9, 'caption', caption_problem, worn_out)
     for l in lines:
         if l.get('fixed') or 'Devanagari' in bad.get(l['n'], ''):       # a fixed line stays as written; so does one the caption font could not draw
             captions[l['n']] = l['text']
@@ -503,11 +557,13 @@ def main():
                       'fixed': bool(row['data'].get('fixed')), 'say': row['data'].get('say'),
                       'ask': {'n': n, 'speaker': row['data']['speaker'], **({'to': others[-1]} if others else {}),
                               **({'fixed': True} if row['data'].get('fixed') else {}),
+                              **({'comeback': True} if row['data']['speaker'] in SETTINGS.get('comebacks', {}).get('who', [])
+                                 and any(l['speaker'] == row['data']['speaker'] for l in lines) else {}),
                               'text': row['text'], 'english': row['data'].get('english', ''),
                               'min_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
-    deck = random.Random(name).sample(GAALI, len(GAALI))                    # the same video always gets the same deal
-    for i, l in enumerate(l for l in lines if not l['fixed'] and deck):
-        l['ask']['use'] = [deck[(2 * i + k) % len(deck)] for k in range(2)]
+        if lines[-1]['ask'].get('comeback'):                   # a comeback is a sentence of its own, so the line may grow by that much more
+            lines[-1]['ask'].update({k: lines[-1]['ask'][k] + SETTINGS['comebacks']['words'] for k in ('min_words', 'max_words')})
+    deal(name, [l['ask'] for l in lines])
     unknown = sorted({l['speaker'] for l in lines} - set(SETTINGS['voices']))
     if unknown:
         raise SystemExit(f'settings.json has no voice for {unknown}')
