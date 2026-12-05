@@ -48,6 +48,7 @@ GAALI = [[g.strip(' .').lower() for g in row.split(':')[-1].split(',') if g.stri
 NAMES = GAALI[0] if GAALI else []                                         # the first list holds what a friend is called; hands are dealt from it
 GAALI = sorted({tuple(g.split()) for row in GAALI for g in row}, key=len, reverse=True)
 PROMPT_WORDS = ' '.join(re.findall(r'[a-z]+', PROMPT.lower()))             # to catch a line that copies the prompt's examples
+INSIDE = {pair for g in GAALI for pair in zip(g, g[1:])}                   # word pairs inside one gaali, such as "ko xora": never counted as a worn-out phrase
 FORMAT = '''
 
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
@@ -182,13 +183,14 @@ def worn_out(lines, got):
     """The lines that lean on a pair of words the lines before them have used up: {n: why}.
 
     Left alone, the model opens every line the same way and hangs the same insult on each. A pair of words
-    that the line's own text does not have may come back in a quarter of the lines, and no more."""
+    that the line's own text does not have may come back in a quarter of the lines, and no more. Two words of
+    one gaali from the prompt's lists are not such a pair: "kukur ko xora" and "randi ko xora" are different names."""
     limit, seen, bad = max(2, len(lines) // 4), {}, {}
     for l in lines:
         if l.get('fixed'):
             continue
         words, own = re.findall(r'[a-z]+', got[l['n']].lower()), re.findall(r'[a-z]+', l['text'].lower())
-        pairs = set(zip(words, words[1:])) - set(zip(own, own[1:]))
+        pairs = set(zip(words, words[1:])) - set(zip(own, own[1:])) - INSIDE
         over = sorted(p for p in pairs if seen.get(p, 0) >= limit)
         if over:
             bad[l['n']] = f'"{" ".join(over[0])}" is in {seen[over[0]]} lines before this one already: say it another way here'
@@ -602,7 +604,7 @@ def main():
     else:
         new, weak = rewrite([l['ask'] for l in lines], {'title': video['title'], 'topic': video['topic']})
         if weak:
-            print(f"  {len(weak)} lines still break a rule of the rewrite after two corrections (lines {', '.join(map(str, sorted(weak)))})")
+            print(f"  {len(weak)} lines still break a rule of the rewrite after four corrections (lines {', '.join(map(str, sorted(weak)))})")
         for l in lines:
             if l['fixed'] and l['say']:
                 new[l['n']]['say'] = clean_say(l['say'])
