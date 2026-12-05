@@ -112,60 +112,75 @@ def rewrite(lines):
 # ----------------------------------------------------------------- 2. voices
 SPEECH_MODELS = SETTINGS['tts_models']
 used_up = set()                                # speech models that have refused for the day, in this run
+GOOGLE = 'https://generativelanguage.googleapis.com/v1beta'
 
 
-def quota(data):
-    """What a 'too many requests' reply says: (seconds to wait or None, which limit was hit)."""
-    wait, which = None, 'no reason given'
+def refusal(data):
+    """What an error reply says: (seconds it asks us to wait or None, its message, whether it is a daily limit)."""
+    wait, message, limits = None, data[:160].decode('utf-8', 'replace'), ''
     try:
-        for detail in json.loads(data)['error'].get('details', []):
+        error = json.loads(data)['error']
+        message = str(error.get('message', message))[:200]
+        for detail in error.get('details', []):
             if detail.get('@type', '').endswith('RetryInfo'):
-                wait = float(detail.get('retryDelay', '0s').rstrip('s') or 0)
+                wait = float(str(detail.get('retryDelay', '0')).rstrip('s') or 0)
             if detail.get('@type', '').endswith('QuotaFailure'):
-                which = ', '.join(v.get('quotaId', '?') for v in detail.get('violations', [])) or which
+                limits = ' '.join(v.get('quotaId', '') for v in detail.get('violations', []))
     except (KeyError, ValueError, TypeError, AttributeError):
         pass
-    return wait, which
+    return wait, message, bool(re.search(r'per ?day|daily', message + ' ' + limits, re.I))
+
+
+def speech_request(model, text, style, voice):
+    """The request for one line, and how to find the audio in the reply. Google's newer speech models
+    take a style note beside the words; the older preview models take it as a lead-in to the words."""
+    if 'preview' not in model:
+        body = {'model': model,
+                'input': [{'type': 'user_input', 'content': [
+                    {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
+                'response_format': {'type': 'audio'},
+                'generation_config': {'speech_config': [{'voice': voice}]}}
+        find = lambda reply: [c['data'] for step in reply.get('steps', []) if step.get('type') == 'model_output'
+                              for c in step.get('content', []) if c.get('type') == 'audio']
+        return f'{GOOGLE}/interactions', body, find
+    body = {'contents': [{'parts': [{'text': f'{style} Say only the line after the colon: {text}'}]}],
+            'generationConfig': {'responseModalities': ['AUDIO'],
+                                 'speechConfig': {'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': voice}}}}}
+    find = lambda reply: [part['inlineData']['data'] for cand in reply.get('candidates', [])
+                          for part in cand.get('content', {}).get('parts', []) if 'inlineData' in part]
+    return f'{GOOGLE}/models/{model}:generateContent', body, find
 
 
 def speak(text, speaker):
     """One line of speech as raw 16-bit mono samples at RATE, and the model that said it.
-    The free tier allows each speech model only a few requests a day, so when one runs out the next is used."""
+    The free tier allows each speech model only a few requests a minute and a day, so a refusal is
+    waited out, and when a model is done for the day the next one takes over."""
     voice = SETTINGS['voices'][speaker]
     style = f"{SETTINGS.get('direction', '')} {voice['style']}".strip()     # the direction every voice shares, then this character's own
     head = {'x-goog-api-key': secret('GEMINI_API_KEY'), 'Content-Type': 'application/json'}
     for model in SPEECH_MODELS:
         if model in used_up:
             continue
-        body = {'model': model,
-                'input': [{'type': 'user_input', 'content': [
-                    {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
-                'response_format': {'type': 'audio'},
-                'generation_config': {'speech_config': [{'voice': voice['voice']}]}}
+        url, body, find = speech_request(model, text, style, voice['voice'])
         for attempt in range(3):
-            status, data = http('POST', 'https://generativelanguage.googleapis.com/v1beta/interactions', head, body)
-            if status == 429:
-                wait, which = quota(data)
-                if wait and wait <= 70 and 'PerDay' not in which and attempt < 2:
-                    time.sleep(wait + 1)       # a per-minute limit: wait it out
-                    continue
-                print(f'  {model} is over its limit ({which}); using the next speech model')
-                used_up.add(model)
-                break
-            if status >= 300:
-                if model == SPEECH_MODELS[0]:
-                    raise SystemExit(f'the speech model failed: {status} {data[:300].decode("utf-8", "replace")}')
-                print(f'  {model} did not accept the request ({status}); using the next speech model')
-                used_up.add(model)
-                break
-            audio = [c for step in json.loads(data).get('steps', []) if step.get('type') == 'model_output'
-                     for c in step.get('content', []) if c.get('type') == 'audio']
-            if not audio:
-                raise SystemExit('the speech model returned no audio for a line (it may have refused the words)')
-            done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
-                                  input=base64.b64decode(audio[-1]['data']), capture_output=True, check=True)
-            return done.stdout, model
-    raise SystemExit('every speech model is over its limit for today; run this again tomorrow')
+            status, data = http('POST', url, head, body)
+            if status < 300:
+                found = find(json.loads(data))
+                if not found:
+                    raise SystemExit('the speech model returned no audio for a line (it may have refused the words)')
+                sound = base64.b64decode(found[-1])
+                shape = [] if sound[:4] == b'RIFF' else ['-f', 's16le', '-ar', str(RATE), '-ac', '1']      # a WAV file, or bare samples
+                done = subprocess.run(['ffmpeg', '-loglevel', 'error', *shape, '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
+                                      input=sound, capture_output=True, check=True)
+                return done.stdout, model
+            wait, message, daily = refusal(data)
+            if status == 429 and not daily and attempt < 2:
+                time.sleep(min(wait or 60, 90) + 1)        # a per-minute limit: wait it out
+                continue
+            print(f'  {model} refused ({status}: {message}); using the next speech model')
+            used_up.add(model)
+            break
+    raise SystemExit('every speech model refused; if they are over their daily limits, run this again tomorrow')
 
 
 def tidy(pcm):

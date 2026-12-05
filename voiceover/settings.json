@@ -2,7 +2,7 @@
   "llm_model": "x-ai/grok-4.3",
   "tts_models": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"],
   "suffix": "vulgar",
-  "words_per_second": 2.1,
+  "words_per_second": 1.7,
   "max_speed": 1.2,
   "loudness_lufs": -14,
   "direction": "Speak Nepali the way a native speaker from Nepal does, never with a Hindi accent. Use a light, exaggerated cartoon voice: playful and a little silly, not deep and not manly.",
