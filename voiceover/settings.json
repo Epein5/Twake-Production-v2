@@ -2,7 +2,7 @@
   "llm_model": "x-ai/grok-4.3",
   "tts_models": ["s3-pro", "s2.1-pro-free"],
   "suffix": "vulgar",
-  "extra_words": [3, 6],
+  "extra_words": [5, 8],
   "mood_cues": ["laughing", "angry", "excited", "shouting", "whispering", "sighing"],
   "stretch": { "fastest": 0.8, "warn": 1.6 },
   "music_under_voice": 0.6,

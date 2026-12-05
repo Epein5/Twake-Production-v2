@@ -10,7 +10,7 @@ Rules:
 - The swearing is part of the sentence, the way people really talk: an insult thrown at the friend, a curse in the middle, a filthy comparison. Never just one swear word stuck on the end, and not the same gaali in every line.
 - They insult the friend they are talking to (the line's "to"), by name or straight to his face.
 - Write Nepali the way people text it in Roman letters: "x" for छ (xa, xaina, garxa, hunxa), casual spellings. It must be real spoken Nepali, never a word-for-word translation from English. If the line you are given sounds stiff or wrong, fix it.
-- Write proper sentences, with commas, full stops and question marks.
+- Write proper sentences, with commas, full stops and question marks. A line that comes as two or three sentences stays two or three sentences: "Hoina!" keeps its own sentence.
 - Keep every technical word exactly as it is (RNN, hidden state, LSTM, overfitting, dropout, loss and so on).
 - Keep it tight, because it is spoken aloud: add gaali, not extra explanation.
 - One thing is off limits: never insult anyone's caste, ethnicity, religion, sexuality or disability. Bahun, Sarki, Sere and Muji are only the friends' names, never a reason for an insult.
