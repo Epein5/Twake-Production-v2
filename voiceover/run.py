@@ -3,27 +3,28 @@
 
     python3 voiceover/run.py rnn              build voiceover/work/rnn/rnn-vulgar.mp4
     python3 voiceover/run.py rnn --save       also store it in Supabase
-    python3 voiceover/run.py rnn --no-voice   captions only, no speech (needs no Gemini key)
+    python3 voiceover/run.py rnn --no-voice   captions only, no speech (needs no Fish Audio key)
     python3 voiceover/run.py rnn --fresh      ignore lines and audio kept from an earlier run
     python3 voiceover/run.py rnn --verbose    print the rewritten lines (leave off in public logs)
 
 What it does:
   0. Downloads the published MP4 and its subtitle lines from Supabase.
-  1. Has the language model rewrite every line (prompt.md sets the tone). Each line comes back as
-     a caption for the screen and a spelling for the voice to read.
-  2. Has the speech model say each line in its character's voice (settings.json), and fits it into
-     the line's time: speed it up a little, or ask for a shorter line, and never let two overlap.
-  3. Writes the captions into the video's blank band, and mixes the voices over the music with the
-     music turned down while someone speaks.
-  4. With --save, uploads the result and records it.
+  1. Has the language model rewrite every line (prompt.md sets the tone) as a caption for the
+     screen, then asks it to spell those captions in Devanagari for the voice to read.
+  2. Has Fish Audio say each line in its character's voice (settings.json). One speech model
+     voices the whole video, so a character sounds the same from line to line.
+  3. Gives every line the time it takes to say. The stretch of video under a line is slowed down
+     or sped up to match, so no line is cut short and no two overlap. The video's length changes.
+  4. Writes the captions into the video's blank band, a readable piece at a time, lays the music
+     again under the new length, and turns it down while someone speaks.
+  5. With --save, uploads the result and records it.
 
 Needs ffmpeg with the Inter font installed, and these in the environment:
-SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY.
-(In a Claude cloud session the last two are added to requests by the network proxy instead.)
+SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY, FISHAUDIO_API_KEY.
 """
 import array
-import base64
 import datetime
+import hashlib
 import json
 import math
 import os
@@ -39,17 +40,25 @@ import wave
 HERE = pathlib.Path(__file__).resolve().parent
 SETTINGS = json.loads((HERE / 'settings.json').read_text())
 PROMPT = (HERE / 'prompt.md').read_text().strip()
+CUES = SETTINGS.get('mood_cues') or []
 FORMAT = '''
 
-You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
-{"lines": [{"n": 1, "caption": "...", "say": "..."}]}
-- "caption": the rewritten line in Roman Nepali, as it is shown on screen. At most "max_words" words.
-- "say": the same words written in Devanagari for a voice to read aloud. Leave technical and English words in Latin letters.
-- Return every line, each with the "n" it came with.
-- A line with "keep": true must come back with its caption exactly as given. Still write its "say".'''
-RATE = 24000                                   # the speech model's sample rate
-GAP = (0.08, 0.14)                             # quiet left before and after each spoken line, seconds
+You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
+{"lines": [{"n": 1, "caption": "..."}]}
+- "caption": your line, in Roman letters only, never Devanagari. Aim for "about_words" words and never go past "max_words".
+- Return every line, each with the "n" it came with.'''
+SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
+{"lines": [{"n": 1, "say": "..."}]}
+- "say": the same line, word for word, written in Devanagari the way it is said in Nepal. Change nothing, add nothing and leave nothing out, however rude the line is.
+- No Latin letters at all. Write English words, technical words and numbers in Devanagari too, the way a Nepali says them (RNN -> आर एन एन, hidden state -> हिडन स्टेट, overfitting -> ओभरफिटिङ, 99% -> उनान्सय प्रतिशत). The names are written ''' + ', '.join(
+    v['spoken'] for v in SETTINGS['voices'].values()) + '.' + (f'''
+- "say" may start with one mood cue in square brackets, in English, where one fits how the speaker says the line: {', '.join(f'[{c}]' for c in CUES)}.''' if CUES else '') + '''
+- Return every line, each with the "n" it came with.'''
+RATE = 44100                                   # the sample rate asked of the speech model
+GAP = (0.12, 0.22)                             # quiet left before and after each spoken line, seconds
 BAND_MARGINS = (60, 120)                       # captions keep clear of the left edge and of the apps' buttons on the right
+CAPTION_CHARS = 54                             # the most a caption shows at once: two rows of the band
+LIMIT = 50 * 1024 * 1024                       # the bucket takes files up to 50 MiB
 
 
 def http(method, url, headers, body=None, timeout=240):
@@ -60,11 +69,23 @@ def http(method, url, headers, body=None, timeout=240):
             return res.status, res.read()
     except urllib.error.HTTPError as err:
         return err.code, err.read()
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
+        return 0, str(err).encode()
 
 
 def secret(*names):
-    """A key from the environment. Without one, a placeholder: a Claude cloud session swaps in the real key."""
+    """A key from the environment. Without one, a placeholder: a Claude cloud session can swap in the real key."""
     return next((os.environ[n] for n in names if os.environ.get(n)), 'added-by-the-network-proxy')
+
+
+def said(data):
+    """The message in an error reply, short enough for a log."""
+    try:
+        found = json.loads(data)
+        found = found.get('error', found)
+        return str(found.get('message', found))[:160]
+    except (ValueError, AttributeError):
+        return data[:160].decode('utf-8', 'replace')
 
 
 def supabase(method, path, body=None, headers=None, raw=False):
@@ -75,112 +96,94 @@ def supabase(method, path, body=None, headers=None, raw=False):
     if body is not None and not isinstance(body, bytes):
         head.setdefault('Content-Type', 'application/json')
     status, data = http(method, base + path, head, body)
-    if status >= 300:
+    if not 200 <= status < 300:
         raise SystemExit(f'Supabase {method} {path.split("?")[0]} failed: {status} {data[:200].decode("utf-8", "replace")}')
     return data if raw else (json.loads(data) if data else None)
 
 
 # ---------------------------------------------------------------- 1. rewrite
-def rewrite(lines):
-    """lines: [{n, speaker, text, english, max_words, keep?}] -> {n: {caption, say}}"""
-    body = {'model': SETTINGS['llm_model'], 'temperature': 0.9, 'response_format': {'type': 'json_object'},
-            'messages': [{'role': 'system', 'content': PROMPT + FORMAT},
-                         {'role': 'user', 'content': json.dumps({'lines': lines}, ensure_ascii=False)}]}
+def clean_say(say):
+    """The words for the voice, with at most one mood cue, at the start, and only one the settings allow."""
+    cue = re.match(r'\s*\[([^\]]*)\]', say)
+    cue = cue.group(1).strip().lower() if cue else ''
+    words = ' '.join(re.sub(r'\[[^\]]*\]', ' ', say).split())
+    return (f'[{cue}] ' if cue in CUES else '') + words
+
+
+def ask(system, payload, temperature, field, wrong):
+    """One text for every line from the language model: ({n: text}, [n of the lines still wrong]). `wrong(text)` is true for a text that cannot be used."""
+    body = {'model': SETTINGS['llm_model'], 'temperature': temperature, 'response_format': {'type': 'json_object'},
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}]}
     head = {'Authorization': f"Bearer {secret('OPENROUTER_API_KEY', 'OPENROUTER_KEY')}", 'Content-Type': 'application/json'}
-    problem = ''
+    wanted, problem, best = [l['n'] for l in payload['lines']], '', None
     for _ in range(3):
         status, data = http('POST', 'https://openrouter.ai/api/v1/chat/completions', head, body)
-        if status >= 300:
-            problem = f'{status} {data[:200].decode("utf-8", "replace")}'
+        if not 200 <= status < 300:
+            problem = f'{status} {said(data)}'
             continue
         try:
             text = json.loads(data)['choices'][0]['message']['content']
             found = json.loads(text[text.index('{'):text.rindex('}') + 1])['lines']
-            out = {int(x['n']): {'caption': str(x['caption']).strip(), 'say': str(x['say']).strip()} for x in found}
+            out = {int(x['n']): ' '.join(str(x[field]).split()) for x in found}
         except (KeyError, ValueError, TypeError) as err:
             problem = f'unreadable reply ({err.__class__.__name__})'
             continue
-        if all(out.get(l['n'], {}).get('caption') and out[l['n']]['say'] for l in lines):
-            for l in lines:
-                if l.get('keep'):
-                    out[l['n']]['caption'] = l['text']
-            return {l['n']: out[l['n']] for l in lines}
-        problem = 'reply left lines out'
-    raise SystemExit(f'the language model did not return usable lines: {problem}')
+        if not all(out.get(n) for n in wanted):
+            problem = 'reply left lines out'
+            continue
+        bad = [n for n in wanted if wrong(out[n])]
+        if best is None or len(bad) < len(best[1]):
+            best = ({n: out[n] for n in wanted}, bad)
+        if not bad:
+            break
+    if best is None:
+        raise SystemExit(f'the language model did not return usable lines: {problem}')
+    return best
+
+
+def rewrite(lines, about):
+    """lines: [{n, speaker, to, text, english, about_words, max_words, fixed?}] -> {n: {caption, say}}
+
+    Two requests. The first writes the captions, in Roman letters. The second spells those same captions in Devanagari for the voice.
+    Asked for both at once, the model mixes the two scripts."""
+    asks = [{k: v for k, v in l.items() if k != 'fixed'} for l in lines]
+    captions, bad = ask(PROMPT + FORMAT, {'video': about, 'lines': asks}, 0.9, 'caption', lambda t: re.search('[\u0900-\u097f]', t))
+    for l in lines:
+        if l.get('fixed') or l['n'] in bad:        # a fixed line stays as written; so does one the caption font could not draw
+            captions[l['n']] = l['text']
+    says, _ = ask(SPOKEN, {'lines': [{'n': l['n'], 'speaker': l['speaker'], 'caption': captions[l['n']]} for l in lines]}, 0.2, 'say',
+                  lambda t: re.search('[A-Za-z]', re.sub(r'^\s*\[[^\]]*\]', '', t)))
+    return {l['n']: {'caption': captions[l['n']], 'say': clean_say(says[l['n']])} for l in lines}
 
 
 # ----------------------------------------------------------------- 2. voices
-SPEECH_MODELS = SETTINGS['tts_models']
-used_up = set()                                # speech models that have refused for the day, in this run
-GOOGLE = 'https://generativelanguage.googleapis.com/v1beta'
+class NoCredit(Exception):
+    """The account cannot pay for this speech model."""
 
 
-def refusal(data):
-    """What an error reply says: (seconds it asks us to wait or None, its message, whether it is a daily limit)."""
-    wait, message, limits = None, data[:160].decode('utf-8', 'replace'), ''
-    try:
-        error = json.loads(data)['error']
-        message = str(error.get('message', message))[:200]
-        for detail in error.get('details', []):
-            if detail.get('@type', '').endswith('RetryInfo'):
-                wait = float(str(detail.get('retryDelay', '0')).rstrip('s') or 0)
-            if detail.get('@type', '').endswith('QuotaFailure'):
-                limits = ' '.join(v.get('quotaId', '') for v in detail.get('violations', []))
-    except (KeyError, ValueError, TypeError, AttributeError):
-        pass
-    return wait, message, bool(re.search(r'per ?day|daily', message + ' ' + limits, re.I))
-
-
-def speech_request(model, text, style, voice):
-    """The request for one line, and how to find the audio in the reply. Google's newer speech models
-    take a style note beside the words; the older preview models take it as a lead-in to the words."""
-    if 'preview' not in model:
-        body = {'model': model,
-                'input': [{'type': 'user_input', 'content': [
-                    {'type': 'text', 'text': text, 'annotations': [{'type': 'speech_metadata', 'style': style}]}]}],
-                'response_format': {'type': 'audio'},
-                'generation_config': {'speech_config': [{'voice': voice}]}}
-        find = lambda reply: [c['data'] for step in reply.get('steps', []) if step.get('type') == 'model_output'
-                              for c in step.get('content', []) if c.get('type') == 'audio']
-        return f'{GOOGLE}/interactions', body, find
-    body = {'contents': [{'parts': [{'text': f'{style} Say only the line after the colon: {text}'}]}],
-            'generationConfig': {'responseModalities': ['AUDIO'],
-                                 'speechConfig': {'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': voice}}}}}
-    find = lambda reply: [part['inlineData']['data'] for cand in reply.get('candidates', [])
-                          for part in cand.get('content', {}).get('parts', []) if 'inlineData' in part]
-    return f'{GOOGLE}/models/{model}:generateContent', body, find
-
-
-def speak(text, speaker):
-    """One line of speech as raw 16-bit mono samples at RATE, and the model that said it.
-    The free tier allows each speech model only a few requests a minute and a day, so a refusal is
-    waited out, and when a model is done for the day the next one takes over."""
+def speak(text, speaker, model):
+    """One line of speech from Fish Audio, as 16-bit mono samples at RATE."""
     voice = SETTINGS['voices'][speaker]
-    style = f"{SETTINGS.get('direction', '')} {voice['style']}".strip()     # the direction every voice shares, then this character's own
-    head = {'x-goog-api-key': secret('GEMINI_API_KEY'), 'Content-Type': 'application/json'}
-    for model in SPEECH_MODELS:
-        if model in used_up:
-            continue
-        url, body, find = speech_request(model, text, style, voice['voice'])
-        for attempt in range(3):
-            status, data = http('POST', url, head, body)
-            if status < 300:
-                found = find(json.loads(data))
-                if not found:
-                    raise SystemExit('the speech model returned no audio for a line (it may have refused the words)')
-                sound = base64.b64decode(found[-1])
-                shape = [] if sound[:4] == b'RIFF' else ['-f', 's16le', '-ar', str(RATE), '-ac', '1']      # a WAV file, or bare samples
-                done = subprocess.run(['ffmpeg', '-loglevel', 'error', *shape, '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
-                                      input=sound, capture_output=True, check=True)
-                return done.stdout, model
-            wait, message, daily = refusal(data)
-            if status == 429 and not daily and attempt < 2:
-                time.sleep(min(wait or 60, 90) + 1)        # a per-minute limit: wait it out
-                continue
-            print(f'  {model} refused ({status}: {message}); using the next speech model')
-            used_up.add(model)
-            break
-    raise SystemExit('every speech model refused; if they are over their daily limits, run this again tomorrow')
+    body = {'text': text, 'reference_id': voice['id'], 'format': 'wav', 'sample_rate': RATE, 'latency': 'normal',
+            'prosody': {'speed': voice.get('speed', 1), 'volume': 0}}
+    head = {'Authorization': f"Bearer {secret('FISHAUDIO_API_KEY', 'FISH_AUDIO_API_KEY')}", 'Content-Type': 'application/json', 'model': model}
+    problem = ''
+    for attempt in range(6):
+        status, data = http('POST', 'https://api.fish.audio/v1/tts', head, body, timeout=180)
+        if status == 200 and data[:4] == b'RIFF':
+            done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', '-ac', '1', '-ar', str(RATE), 'pipe:1'],
+                                  input=data, capture_output=True)
+            if done.returncode == 0 and len(done.stdout) > RATE // 2:
+                return done.stdout
+            problem = 'the audio came back empty'
+        else:
+            problem = f'{status}: {said(data)}'
+            if status == 402:
+                raise NoCredit(problem)
+            if status not in (0, 200, 408, 429, 500, 502, 503, 504):
+                break                              # a refusal that waiting will not change
+        time.sleep(min(3 * 2 ** attempt, 40))      # too many requests at once, or a passing fault: wait and try again
+    raise SystemExit(f'Fish Audio could not say a line ({problem})')
 
 
 def tidy(pcm):
@@ -190,71 +193,131 @@ def tidy(pcm):
     win, floor = RATE // 100, 32768 * 10 ** (-42 / 20)
     loud = [i for i in range(0, len(s) - win, win) if max(abs(v) for v in s[i:i + win]) > floor]
     if not loud:
-        return s
+        return array.array('h')
     pad = 3 * win
     s = s[max(0, loud[0] - pad):min(len(s), loud[-1] + win + pad)]
     rms = math.sqrt(sum(v * v for v in s) / len(s)) or 1
-    gain = min(32768 * 10 ** (-20 / 20) / rms, 29000 / max(abs(v) for v in s))
+    gain = min(32768 * 10 ** (-18 / 20) / rms, 30000 / max(abs(v) for v in s))
     return array.array('h', (int(v * gain) for v in s))
 
 
-def faster(samples, speed):
-    done = subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', 'pipe:0',
-                           '-filter:a', f'atempo={speed:.4f}', '-f', 's16le', 'pipe:1'], input=samples.tobytes(), capture_output=True, check=True)
-    out = array.array('h')
-    out.frombytes(done.stdout[:len(done.stdout) // 2 * 2])
-    return out
-
-
-def voice_line(line, new, work, fresh):
-    """Speaks one line so that it fits its time. Returns (wav path, details)."""
-    room = line['end'] - line['start'] - sum(GAP)
+def voice_line(line, new, model, work, fresh):
+    """Speaks one line, whole. Returns (wav path, details)."""
+    voice = SETTINGS['voices'][line['speaker']]
     path, note = work / f"line{line['n']:02d}.wav", work / f"line{line['n']:02d}.json"
+    want = {'say': new['say'], 'voice': voice['id'], 'model': model, 'speed': voice.get('speed', 1)}
     if path.exists() and note.exists() and not fresh:
         kept = json.loads(note.read_text())
-        if kept.get('say') == new['say']:
+        if all(kept.get(k) == v for k, v in want.items()):
             return path, kept
-    rounds, speed = 0, 1.0
-    while True:
-        pcm, model = speak(new['say'], line['speaker'])
-        samples = tidy(pcm)
-        seconds = len(samples) / RATE
-        if seconds <= room:
-            break
-        if seconds / room <= SETTINGS['max_speed'] or rounds == 2 or line.get('keep'):
-            speed = min(seconds / room, 1.5)       # past two shorter tries, speed up as far as it takes to fit
-            samples = faster(samples, speed)
-            break
-        rounds += 1                                # too long even sped up: ask for a shorter line
-        words = max(3, int(len(new['caption'].split()) * room / seconds * 0.92))
-        new.update(rewrite([{**line['ask'], 'text': new['caption'], 'max_words': words,
-                             'note': f'This line took {seconds:.1f} s to say and has {room:.1f} s. Say the same thing in fewer words.'}])[line['n']])
-    samples = samples[:int(room * RATE)]           # never run into the next line
+    samples = tidy(speak(new['say'], line['speaker'], model))
+    if len(samples) < RATE // 5:
+        raise SystemExit(f"line {line['n']} came back silent")
     with wave.open(str(path), 'wb') as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes(samples.tobytes())
-    details = {'say': new['say'], 'caption': new['caption'], 'seconds': round(len(samples) / RATE, 2), 'speed': round(speed, 3), 'shortened': rounds, 'model': model}
+    details = {**want, 'seconds': round(len(samples) / RATE, 3)}
     note.write_text(json.dumps(details, ensure_ascii=False))
     return path, details
 
 
-# ------------------------------------------------------------ 3. put together
+def voice_all(lines, new, work, fresh):
+    """Every line spoken by one speech model: the first in the settings that the account can use."""
+    for model in SETTINGS['tts_models']:
+        try:
+            return model, [voice_line(line, new[line['n']], model, work, fresh) for line in lines]
+        except NoCredit:
+            print(f'  {model}: the Fish Audio account has no credit for it; using the next speech model for the whole video')
+    raise SystemExit('no speech model in settings.json could be used: add API credit at Fish Audio, or list a free model')
+
+
+# ---------------------------------------------------------------- 3. timing
+def lay_out(lines, duration, fps, spoken):
+    """Cuts the source video where the lines start and end, and decides how long each piece plays now.
+    Returns the pieces (source frames a to b, shown over n frames) and the new length in seconds.
+    Each line also gets its new start and end."""
+    frame = lambda t: round(t * fps)
+    pieces, at = [], 0
+    for line in lines:
+        a, b = max(frame(line['start']), at), frame(line['end'])
+        if a > at:
+            pieces.append({'a': at, 'b': a, 'n': a - at})          # nobody speaks here: left as it is
+        n = b - a
+        if spoken:
+            n = max(math.ceil((sum(GAP) + line['seconds']) * fps), round(n * SETTINGS['stretch']['fastest']))
+        pieces.append({'a': a, 'b': b, 'n': n, 'line': line})
+        at = b
+    if frame(duration) > at:
+        pieces.append({'a': at, 'b': frame(duration), 'n': frame(duration) - at})
+    at = 0
+    for piece in pieces:
+        if 'line' in piece:
+            piece['line']['new_start'], piece['line']['new_end'] = at / fps, (at + piece['n']) / fps
+        at += piece['n']
+    return pieces, at / fps
+
+
+def video_graph(pieces, fps):
+    """The ffmpeg filters that cut the video into its pieces, slow down or speed up each one to its
+    new length (to the exact frame), join them again and write the captions on."""
+    parts = [f'[0:v]split={len(pieces)}' + ''.join(f'[s{k}]' for k in range(len(pieces)))]
+    for k, p in enumerate(pieces):
+        cut = f"[s{k}]trim=start_frame={p['a']}:end_frame={p['b']},setpts=PTS-STARTPTS"
+        if p['n'] != p['b'] - p['a']:
+            cut += (f",setpts=PTS*{p['n'] / (p['b'] - p['a']):.6f},fps={fps},"
+                    f"tpad=stop_mode=clone:stop=3,trim=end_frame={p['n']},setpts=PTS-STARTPTS")
+        parts.append(f'{cut}[p{k}]')
+    parts.append(''.join(f'[p{k}]' for k in range(len(pieces))) + f'concat=n={len(pieces)}:v=1:a=0,subtitles=captions.ass[v]')
+    return ';'.join(parts)
+
+
+# --------------------------------------------------------------- 4. captions
+def split_caption(text, most=CAPTION_CHARS):
+    """A caption cut into pieces short enough to read in the band, at sentence ends and commas where it can."""
+    words = text.split()
+    if len(text) <= most or len(words) < 2:
+        return [text]
+    aim = len(text) / math.ceil(len(text) / most)
+    best = {0: (0.0, [])}                          # words used so far -> (cost, where the pieces end)
+    for end in range(1, len(words) + 1):
+        for start in range(end):
+            if start not in best:
+                continue
+            piece = ' '.join(words[start:end])
+            if len(piece) > most and end - start > 1:
+                continue
+            stop = 0 if end == len(words) or piece[-1] in '.!?…' else 0.25 if piece[-1] in ',;:' else 0.7
+            cost = best[start][0] + ((len(piece) - aim) / aim) ** 2 + stop
+            if end not in best or cost < best[end][0]:
+                best[end] = (cost, best[start][1] + [end])
+    ends = best[len(words)][1]
+    return [' '.join(words[a:b]) for a, b in zip([0] + ends[:-1], ends)]
+
+
 def ass_time(t):
     return f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}'
 
 
 def captions_file(lines, new, band, path):
-    """Captions for the blank band: centred on it, each shown for its own line's time."""
+    """Captions for the blank band, centred on it. A long line is shown a piece at a time, each piece
+    for its share of the time the line takes to say. Returns {n: [{start, end, text}]}."""
     left, right = BAND_MARGINS
-    middle = (band[0] + band[1]) / 2
-    rows = []
+    middle, rows, shown = (band[0] + band[1]) / 2, [], {}
     for line in lines:
-        text = re.sub(r'[{}\\\n]', ' ', new[line['n']]['caption']).strip()
-        size = 60 if len(text) <= 30 else 52 if len(text) <= 68 else 44
-        rows.append(f"Dialogue: 0,{ass_time(line['start'])},{ass_time(line['end'] - 0.05)},Line,,0,0,0,,"
-                    f"{{\\an5\\pos({(left + 1080 - right) / 2:.0f},{middle:.0f})\\fs{size}\\fad(110,90)}}{text}")
+        parts = split_caption(re.sub(r'[{}\\\n]', ' ', new[line['n']]['caption']).strip())
+        first, last = line['new_start'] + 0.02, line['new_end'] - 0.05
+        begins = line['new_start'] + GAP[0] if 'seconds' in line else first
+        takes = line['seconds'] if 'seconds' in line else last - first
+        weight = [len(re.sub(r'\W', '', part)) + (3 if part[-1] in '.!?…,;:' else 0) for part in parts]
+        edges = [first] + [begins + takes * sum(weight[:k]) / sum(weight) for k in range(1, len(parts))] + [last]
+        shown[line['n']] = []
+        for k, part in enumerate(parts):
+            size = 62 if len(part) <= 24 else 54 if len(part) <= CAPTION_CHARS else 44
+            rows.append(f"Dialogue: 0,{ass_time(edges[k])},{ass_time(edges[k + 1])},Line,,0,0,0,,"
+                        f"{{\\an5\\pos({(left + 1080 - right) / 2:.0f},{middle:.0f})\\fs{size}\\fad(80,60)}}{part}")
+            shown[line['n']].append({'start': round(edges[k], 3), 'end': round(edges[k + 1], 3), 'text': part})
     path.write_text(f'''[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -264,13 +327,15 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Line,Inter,52,&H00FFF1F6,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{left},{right},0,1
+Style: Line,Inter,54,&H00FFF1F6,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{left},{right},0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 ''' + '\n'.join(rows) + '\n', encoding='utf-8')
+    return shown
 
 
+# ------------------------------------------------------------------ 5. sound
 def ffmpeg(*args, cwd=None):
     done = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *args], cwd=cwd, capture_output=True, text=True)
     if done.returncode:
@@ -278,60 +343,94 @@ def ffmpeg(*args, cwd=None):
     return done.stderr
 
 
-def mix_audio(source, spoken, work):
-    """Voices over the video's music, the music lowered while someone speaks. Returns (wav, loudness)."""
-    target = SETTINGS['loudness_lufs']
-    if not spoken:
-        return None, None
-    inputs, parts = ['-i', str(source)], []
+def has_sound(path):
+    found = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', str(path)],
+                           capture_output=True, text=True).stdout
+    return bool(found.strip())
+
+
+def tempos(speed):
+    """A change of speed as steps ffmpeg's atempo accepts (each between a half and double)."""
+    steps = []
+    while speed < 0.5 or speed > 2:
+        step = 0.5 if speed < 0.5 else 2
+        steps.append(step)
+        speed /= step
+    return steps + [speed]
+
+
+def mix_audio(video, pieces, spoken, total, fps, work):
+    """The voices over the music, the music turned down while someone speaks, at the loudness the
+    settings ask for. The music is laid again from the repo's own file, so it plays at its normal
+    speed under the new length; a video whose music file is not known keeps its own sound, stretched."""
+    music = video['metadata'].get('music')
+    asset = HERE.parent / 'assets' / 'music' / pathlib.Path(str(music.get('file') or '-')).name if isinstance(music, dict) else None
+    under = SETTINGS['music_under_voice']
+    if asset and asset.is_file():
+        inputs = ['-stream_loop', '-1', '-ss', f"{float(music.get('start', 0)):.3f}", '-t', f'{total:.3f}', '-i', str(asset)]
+        parts = [f"[0:a]aresample=48000,aformat=channel_layouts=stereo,volume={float(music.get('volume', 1)) * under:.4f},"
+                 f"afade=t=in:d=0.5,afade=t=out:st={max(0, total - 1.5):.3f}:d=1.5[music]"]
+    elif has_sound(work / 'source.mp4'):
+        inputs, parts = ['-i', str(work / 'source.mp4')], []
+        for k, p in enumerate(pieces):
+            speed = ','.join(f'atempo={step:.5f}' for step in tempos((p['b'] - p['a']) / p['n']))
+            parts.append(f"[0:a]atrim=start={p['a'] / fps:.4f}:end={p['b'] / fps:.4f},asetpts=PTS-STARTPTS,{speed}[m{k}]")
+        parts.append(''.join(f'[m{k}]' for k in range(len(pieces))) + f'concat=n={len(pieces)}:v=0:a=1,aresample=48000,aformat=channel_layouts=stereo,volume={under}[music]')
+    else:
+        inputs, parts = ['-f', 'lavfi', '-t', f'{total:.3f}', '-i', 'anullsrc=r=48000:cl=stereo'], ['[0:a]anull[music]']
     for k, (line, path) in enumerate(spoken, start=1):
         inputs += ['-i', str(path)]
-        parts.append(f'[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={round((line["start"] + GAP[0]) * 1000)}:all=1[v{k}]')
+        parts.append(f'[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={round((line["new_start"] + GAP[0]) * 1000)}:all=1[v{k}]')
     names = ''.join(f'[v{k}]' for k in range(1, len(spoken) + 1))
     parts.append(f'{names}amix=inputs={len(spoken)}:normalize=0,asplit=2[key][voice]')
-    parts.append('[0:a]aresample=48000,aformat=channel_layouts=stereo[music]')
-    parts.append('[music][key]sidechaincompress=threshold=0.015:ratio=6:attack=20:release=450[low]')
-    parts.append('[low][voice]amix=inputs=2:normalize=0:duration=first[out]')
+    parts.append('[music][key]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=400[low]')
+    parts.append(f'[low][voice]amix=inputs=2:normalize=0:duration=longest,apad,atrim=end={total:.3f}[out]')
     rough = work / 'mix.wav'
     ffmpeg(*inputs, '-filter_complex', ';'.join(parts), '-map', '[out]', '-ar', '48000', str(rough))
     heard = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(rough), '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
     loudness = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', heard)[-1])
-    final = work / 'audio.wav'
-    ffmpeg('-i', str(rough), '-af', f'volume={target - loudness:.2f}dB,alimiter=limit=0.89:level=false', '-ar', '48000', str(final))
-    return final, target
+    target = SETTINGS['loudness_lufs']
+    ffmpeg('-i', str(rough), '-af', f'volume={target - loudness:.2f}dB,alimiter=limit=0.89:level=false', '-ar', '48000', str(work / 'audio.wav'))
+    return target
 
 
-def build(name, video, lines, new, spoken, work, out):
-    captions_file(lines, new, video['metadata'].get('caption_band', [868, 1052]), work / 'captions.ass')
-    audio, loudness = mix_audio(work / 'source.mp4', spoken, work)
-    sound = ['-i', 'audio.wav', '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '192k'] if audio else ['-map', '0:v', '-map', '0:a?', '-c:a', 'copy']
-    ffmpeg('-i', 'source.mp4', *sound, '-vf', 'subtitles=captions.ass', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
-           '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-r', str(video['fps']), '-movflags', '+faststart', out.name, cwd=work)
+def build(video, pieces, spoken, total, fps, work, out):
+    """Writes the finished MP4, small enough for the bucket. Returns its loudness, when it has voices."""
+    loudness = mix_audio(video, pieces, spoken, total, fps, work) if spoken else None
+    sound_in = ['-i', 'audio.wav'] if spoken else []
+    sound_out = ['-map', '1:a', '-c:a', 'aac', '-b:a', '192k'] if spoken else ['-map', '0:a?', '-c:a', 'copy']
+    rate = int(min(6000, 0.92 * LIMIT * 8 / total / 1000 - 200))           # kbps for the picture: under 50 MiB, at most 6 Mbps
+    ffmpeg('-i', 'source.mp4', *sound_in, '-filter_complex', video_graph(pieces, fps), '-map', '[v]', *sound_out,
+           '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', f'{rate}k', '-bufsize', f'{2 * rate}k',
+           '-pix_fmt', 'yuv420p', '-r', str(fps), '-movflags', '+faststart', out.name, cwd=work)
     return loudness
 
 
-# -------------------------------------------------------------------- 4. save
-def save(name, video, lines, new, details, out, loudness):
+# -------------------------------------------------------------------- 6. save
+def save(name, video, lines, new, shown, model, out, loudness, total):
     size = out.stat().st_size
-    if size > 50 * 1024 * 1024:
+    if size > LIMIT:
         raise SystemExit(f'{out.name} is {size / 1e6:.0f} MB; the bucket takes at most 50 MiB')
     slug, now = f"{name}-{SETTINGS['suffix']}", datetime.datetime.now(datetime.timezone.utc).isoformat()
+    voices = SETTINGS['voices']
     supabase('POST', f'/storage/v1/object/videos/{slug}.mp4', out.read_bytes(), {'Content-Type': 'video/mp4', 'x-upsert': 'true'})
     row = supabase('POST', '/rest/v1/videos?on_conflict=slug', {
-        'slug': slug, 'title': video['title'], 'topic': video['topic'], 'theme': video['theme'], 'duration_seconds': video['duration_seconds'],
+        'slug': slug, 'title': video['title'], 'topic': video['topic'], 'theme': video['theme'], 'duration_seconds': round(total, 3),
         'width': video['width'], 'height': video['height'], 'fps': video['fps'], 'storage_path': f'{slug}.mp4', 'file_size_bytes': size,
-        'status': 'ready', 'updated_at': now, 'metadata': {**video['metadata'], 'voiceover': SETTINGS['suffix'], 'source_slug': name},
+        'status': 'ready', 'updated_at': now,
+        'metadata': {**video['metadata'], 'voiceover': SETTINGS['suffix'], 'source_slug': name, 'source_duration_seconds': float(video['duration_seconds'])},
     }, {'Prefer': 'resolution=merge-duplicates,return=representation'})[0]
     supabase('DELETE', f"/rest/v1/video_segments?video_id=eq.{row['id']}")
     supabase('POST', '/rest/v1/video_segments', [{
-        'video_id': row['id'], 'kind': 'voiceover', 'position': k, 'start_seconds': line['start'], 'end_seconds': line['end'],
+        'video_id': row['id'], 'kind': 'voiceover', 'position': k, 'start_seconds': round(line['new_start'], 3), 'end_seconds': round(line['new_end'], 3),
         'text': new[line['n']]['caption'],
         'data': {'speaker': line['speaker'], 'say': new[line['n']]['say'], 'original': line['text'], 'english': line['english'],
-                 'voice': SETTINGS['voices'][line['speaker']]['voice'], **{key: details.get(line['n'], {}).get(key) for key in ('seconds', 'speed', 'shortened', 'model')}},
+                 'voice': voices[line['speaker']]['id'], 'voice_name': voices[line['speaker']].get('name'), 'model': model,
+                 'seconds': line.get('seconds'), 'source_start': line['start'], 'source_end': line['end'], 'shown': shown[line['n']]},
     } for k, line in enumerate(lines)])
     supabase('POST', '/rest/v1/voiceovers?on_conflict=source_video_id,style', {
         'video_id': row['id'], 'source_video_id': video['id'], 'style': SETTINGS['suffix'], 'llm_model': SETTINGS['llm_model'],
-        'tts_model': ', '.join(sorted({d['model'] for d in details.values() if d.get('model')})) or None, 'voices': {k: v['voice'] for k, v in SETTINGS['voices'].items()},
+        'tts_model': f'fish-audio/{model}' if model else None, 'voices': {who: v['id'] for who, v in voices.items()},
         'loudness_lufs': loudness, 'line_count': len(lines), 'updated_at': now,
     }, {'Prefer': 'resolution=merge-duplicates'})
     return row['id']
@@ -356,45 +455,58 @@ def main():
     if not rows:
         raise SystemExit(f'{name} has no subtitle lines stored')
     (work / 'source.mp4').write_bytes(supabase('GET', f"/storage/v1/object/authenticated/videos/{video['storage_path']}", raw=True))
+    duration, fps = float(video['duration_seconds']), int(round(float(video['fps'])))
     lines = []
     for n, row in enumerate(rows, start=1):
-        start, end = float(row['start_seconds']), float(row['end_seconds'])
-        ask = {'n': n, 'speaker': row['data']['speaker'], 'text': row['text'], 'english': row['data'].get('english', ''),
-               'max_words': max(3, int((end - start - sum(GAP)) * SETTINGS['words_per_second']))}
-        if row['data'].get('fixed'):
-            ask['keep'] = True                     # a fixed line, such as the opening catchphrase, is never rewritten
-        lines.append({'n': n, 'start': start, 'end': end, 'speaker': ask['speaker'], 'text': row['text'], 'english': ask['english'],
-                      'keep': ask.get('keep', False), 'ask': ask, 'say': row['data'].get('say')})
+        words = len(row['text'].split())
+        others = [l['speaker'] for l in lines if l['speaker'] != row['data']['speaker']]       # he is talking to whoever spoke last
+        lines.append({'n': n, 'start': float(row['start_seconds']), 'end': float(row['end_seconds']), 'speaker': row['data']['speaker'],
+                      'text': row['text'], 'english': row['data'].get('english', ''),
+                      'fixed': bool(row['data'].get('fixed')), 'say': row['data'].get('say'),
+                      'ask': {'n': n, 'speaker': row['data']['speaker'], **({'to': others[-1]} if others else {}),
+                              **({'fixed': True} if row['data'].get('fixed') else {}),
+                              'text': row['text'], 'english': row['data'].get('english', ''),
+                              'about_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
     unknown = sorted({l['speaker'] for l in lines} - set(SETTINGS['voices']))
     if unknown:
         raise SystemExit(f'settings.json has no voice for {unknown}')
 
+    # A fixed line, such as the opening catchphrase, is never rewritten. The model still sees it, so the talk reads as one.
     kept = work / 'lines.json'
-    if kept.exists() and not fresh and json.loads(kept.read_text()).get('source') == [l['text'] for l in lines]:
+    mark = hashlib.sha256(json.dumps([PROMPT, FORMAT, SPOKEN, SETTINGS['llm_model'], [l['ask'] for l in lines]], ensure_ascii=False).encode()).hexdigest()
+    if kept.exists() and not fresh and json.loads(kept.read_text()).get('mark') == mark:
         new = {int(k): v for k, v in json.loads(kept.read_text())['lines'].items()}
     else:
-        ready = {l['n']: {'caption': l['text'], 'say': l['say']} for l in lines if l['keep'] and l['say']}
-        new = {**ready, **rewrite([l['ask'] for l in lines if l['n'] not in ready])}
+        new = rewrite([l['ask'] for l in lines], {'title': video['title'], 'topic': video['topic']})
+        for l in lines:
+            if l['fixed'] and l['say']:
+                new[l['n']]['say'] = clean_say(l['say'])
+        kept.write_text(json.dumps({'mark': mark, 'lines': new}, ensure_ascii=False, indent=1))
     print(f'{name}: {len(lines)} lines rewritten by {SETTINGS["llm_model"]}')
-
-    spoken, details = [], {}
-    if '--no-voice' not in flags:
-        for line in lines:
-            path, details[line['n']] = voice_line(line, new[line['n']], work, fresh)
-            spoken.append((line, path))
-            d = details[line['n']]
-            print(f"  line {line['n']}: {line['speaker']}, {line['end'] - line['start']:.1f} s slot, {d['seconds']:.1f} s spoken"
-                  + (f", sped up {d['speed']:.2f}x" if d['speed'] > 1 else '') + (f", shortened {d['shortened']}x" if d['shortened'] else ''))
-    kept.write_text(json.dumps({'source': [l['text'] for l in lines], 'lines': new}, ensure_ascii=False, indent=1))
     if '--verbose' in flags:
         for line in lines:
             print(f"  {line['n']}. {line['speaker']}: {new[line['n']]['caption']}  |  {new[line['n']]['say']}")
 
+    spoken, model = [], None
+    if '--no-voice' not in flags:
+        model, voiced = voice_all(lines, new, work, fresh)
+        for line, (path, details) in zip(lines, voiced):
+            line['seconds'] = details['seconds']
+            spoken.append((line, path))
+        print(f'  voices by Fish Audio {model}')
+    pieces, total = lay_out(lines, duration, fps, bool(spoken))
+    for piece in pieces:
+        if 'line' in piece and spoken:
+            line, was = piece['line'], (piece['b'] - piece['a']) / fps
+            print(f"  line {line['n']}: {line['speaker']}, {line['seconds']:.1f} s spoken, its {was:.1f} s of video now runs {piece['n'] / fps:.1f} s"
+                  + (' (slowed a lot: give this line more time in the script)' if piece['n'] / fps > was * SETTINGS['stretch']['warn'] else ''))
+
     out = work / f"{name}-{SETTINGS['suffix']}.mp4"
-    loudness = build(name, video, lines, new, spoken, work, out)
-    print(f'wrote {out.relative_to(HERE.parent)}: {out.stat().st_size / 1e6:.1f} MB' + ('' if spoken else ', captions only'))
+    shown = captions_file(lines, new, video['metadata'].get('caption_band', [868, 1052]), work / 'captions.ass')
+    loudness = build(video, pieces, spoken, total, fps, work, out)
+    print(f'wrote {out.relative_to(HERE.parent)}: {total:.1f} s (was {duration:.1f} s), {out.stat().st_size / 1e6:.1f} MB' + ('' if spoken else ', captions only'))
     if '--save' in flags:
-        print(f'saved as video {save(name, video, lines, new, details, out, loudness)}')
+        print(f'saved as video {save(name, video, lines, new, shown, model, out, loudness, total)}')
 
 
 if __name__ == '__main__':

@@ -148,7 +148,8 @@ function start({ duration, meta, timeline, render, ready, music }) {
     if (fadeEl) { fadeEl.style.zIndex = 10; fadeEl.style.opacity = prog(t, duration - 0.4, duration - 0.05).toFixed(3); }
     return drawn;
   };
-  window.META = { ...meta, theme: THEME };
+  window.META = { ...meta, theme: THEME,
+    ...(music ? { music: { file: music.file.split('/').pop(), start: music.start, volume: music.volume } } : {}) };
   window.TIMELINE = timeline;
   window.DURATION = duration; window.FPS = FPS; window.SIZE = [W, H];
   window.renderAt = renderAt;

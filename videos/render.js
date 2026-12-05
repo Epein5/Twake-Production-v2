@@ -4,7 +4,8 @@
    node render.js cnn-kernel --stills 3,12.5       PNG stills -> cnn-kernel/out/stills/
    node render.js svm-kernel --from 38 --to 72     part of the timeline (for quick checks)
    node render.js cnn-kernel --query theme=ember   extra URL parameters for the page
-   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, 6M)
+   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, and 6M or
+                                                   less: whatever keeps the file under Supabase's 50 MiB)
    node render.js rnn --no-music                   leave out the music the page asks for
 
    A video folder holds an index.html that defines window.renderAt(t) and window.DURATION.
@@ -30,7 +31,7 @@ const DIR = path.join(__dirname, name);
 const FPS = Number(opt('fps', 30));
 const WORKERS = Number(opt('workers', 4));
 const QUERY = opt('query', '');
-const CRF = opt('crf', '20'), MAXRATE = opt('maxrate', '6M');
+const CRF = opt('crf', '20');
 const OUT = path.resolve(DIR, opt('out', `out/${name}.mp4`));
 const FRAMES = path.join(DIR, 'frames');
 const PAGE = 'file://' + path.join(DIR, 'index.html') + '?render=1' + (QUERY ? '&' + QUERY : '');
@@ -89,9 +90,11 @@ async function shoot(page, t, file) {
     ? ['-ss', String(music.start + first / FPS), '-t', String(seconds), '-i', path.resolve(DIR, music.file),
        '-filter:a', `volume=${music.volume},afade=t=in:d=0.5,afade=t=out:st=${Math.max(0, seconds - 1.5)}:d=1.5`, '-c:a', 'aac', '-b:a', '160k', '-shortest']
     : [];
+  // Supabase takes files up to 50 MiB, so a long video gets a lower bitrate cap than the usual 6 Mbps.
+  const MAXRATE = opt('maxrate', Math.min(6000, Math.floor(0.92 * 50 * 1024 * 1024 * 8 / seconds / 1000 - 180)) + 'k');
   const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, 'f%05d.png'), ...sound,
     '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', CRF, '-maxrate', MAXRATE, '-bufsize', String(2 * parseFloat(MAXRATE)) + 'M', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-maxrate', MAXRATE, '-bufsize', 2 * parseFloat(MAXRATE) + MAXRATE.slice(-1), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-movflags', '+faststart', OUT], { stdio: 'inherit' });
   if (enc.status !== 0) process.exit(enc.status || 1);
   fs.rmSync(FRAMES, { recursive: true, force: true });

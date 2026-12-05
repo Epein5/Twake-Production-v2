@@ -22,15 +22,15 @@ const mix = (p, q, k) => [0, 1, 2].map(i => Math.round(lerp(p[i], q[i], k)));
 const NAMES = { muji: 'Muji', sere: 'Sere', sarki: 'Sarki', bahun: 'Bahun' };
 const LINES = [
   [1.2, 'muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur',
-    { fixed: true, say: 'होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video: never rewritten, and `say` is how a voice reads it
-  [4.5, 'muji', 'Yo RNN vanne chij k ho yaar?', 'What is this RNN thing, man?'],
-  [8.0, 'bahun', 'RNN pani normal neural network jastai ho. Hoina ho Sere?', 'An RNN is just like a normal neural network. Isn\'t it, Sere?'],
-  [11.8, 'sere', 'Hoina! Tyo le sabai ekai choti herxa. RNN le ek ek gardai padhxa.', 'No! That one looks at everything at once. An RNN reads one piece at a time.'],
-  [16.4, 'sarki', 'Ani aghi ko kura yaad rakhdai janxa. Tyo yaad nai hidden state ho.', 'And it keeps remembering what came before as it goes. That memory is the hidden state.'],
-  [21.0, 'muji', 'Tyaso vaye harek word lai chuttai network chahinxa hola?', 'So does every word need its own separate network?'],
-  [24.6, 'sarki', 'Chahidaina. Eutai network ho, ghumi ghumi tyahi feri chalxa.', 'It does not. It is one network, and the same one runs again and again in a loop.'],
-  [28.8, 'bahun', 'Lamo sentence ni sabai yaad hunxa hola. Hoina ho Sere?', 'It must remember all of a long sentence too. Isn\'t that right, Sere?'],
-  [32.6, 'sere', 'Hunna. Lamo vayo vane suru ko kura birsinxa. Tyahi vayera LSTM banyo.', 'It does not. When it gets long, it forgets the beginning. That is why the LSTM was made.'],
+    { fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video: never rewritten, and `say` is how a voice reads it
+  [4.5, 'muji', 'Oi Sere, yo RNN vaneko k ho yar?', 'Hey Sere, what is this RNN, man?'],
+  [8.0, 'bahun', 'RNN vaneko ni arko neural network jastai ta ho ni. Hoina ho Sere?', 'An RNN is just like any other neural network. Isn\'t it, Sere?'],
+  [11.8, 'sere', 'Hoina! Normal network le sabai kura ekai choti herxa. RNN le chai ek ek word gardai padhxa.', 'No! A normal network looks at everything at once. An RNN reads one word at a time.'],
+  [16.4, 'sarki', 'Ani agadi padheko kura samjhera rakhxa. Tyo samjhana lai nai hidden state vanxa.', 'And it keeps what it read before in mind. That memory is what is called the hidden state.'],
+  [21.0, 'muji', 'Tyaso vaye harek word ko lagi xuttai network chahinxa hola ni?', 'So does every word need its own separate network?'],
+  [24.6, 'sarki', 'Chahidaina. Network eutai ho, tehi network palai palo sabai word ma chalxa.', 'It does not. There is one network, and that same network runs on every word in turn.'],
+  [28.8, 'bahun', 'Jati lamo sentence vaye ni sabai samjhinxa hola ni. Hoina ho Sere?', 'However long the sentence, it must remember all of it. Isn\'t that right, Sere?'],
+  [32.6, 'sere', 'Samjhidaina. Sentence lamo vayo vane suru ko kura birsinxa. Tesaile ta LSTM baneko ho.', 'It does not. When the sentence gets long, it forgets the beginning. That is why the LSTM was made.'],
 ].map(([t, who, text, english, extra], i, all) => ({ t, end: i + 1 < all.length ? all[i + 1][0] : DURATION, who, text, english, ...extra }));
 
 /* ----------------------------------------- bottom half: the character footage
@@ -84,11 +84,11 @@ const DECAY = 0.62;                            // how much of the old memory sur
 const LABELS = {
   normal: { a: 0, b: 4.2, text: 'NORMAL NETWORK', english: 'Normal network' },
   rnn: { a: 4.2, b: ED, text: 'RNN', english: 'RNN' },
-  state: { a: 8.9, b: 25.0, text: 'HIDDEN STATE = yaad', english: 'Hidden state = memory' },
-  apart: { a: 14.2, b: 16.7, text: 'chuttai chuttai network?', english: 'A separate network for each?' },
+  state: { a: 8.9, b: 25.0, text: 'HIDDEN STATE = samjhana', english: 'Hidden state = memory' },
+  apart: { a: 14.2, b: 16.7, text: 'xuttai xuttai network?', english: 'A separate network for each?' },
   same: { a: 16.9, b: 24.4, text: 'eutai network, eutai weight', english: 'One network, one set of weights' },
   forgot: { a: 25.2, b: ED, text: 'suru ko ‘Bahun’ birsiyo', english: 'It forgot ‘Bahun’ from the start' },
-  lstm: { a: 27.0, b: ED, text: 'LSTM: lamo yaad rakhxa', english: 'LSTM: keeps long memories' },
+  lstm: { a: 27.0, b: ED, text: 'LSTM: lamo kura samjhinxa', english: 'LSTM: keeps long memories' },
 };
 const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= ED ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
 
@@ -181,7 +181,7 @@ function drawExplainer(t) {
     ctx.save(); ctx.translate(540, CELL_Y + 100); ctx.scale(lstm, lstm);
     ctx.beginPath(); ctx.roundRect(-262, -34, 138, 68, 18); glowFill(rgba(ACC, 1), 24);
     label('LSTM', -193, 1, TH.panel, 1, 36);
-    label('lamo yaad rakhxa', -104, 1, ACC, 1, 30, 'left');
+    label('lamo kura samjhinxa', -104, 1, ACC, 1, 30, 'left');
     ctx.restore();
   }
 
@@ -237,7 +237,7 @@ window.Kit.start({
   ready: footage(0, 0),
   music: { file: '../../assets/music/bahun-ko-khasi-bgm.m4a', start: 0, volume: 0.36 },
   meta: { title: 'RNN k ho?', topic: 'Recurrent neural networks', language: 'Nepali in Roman script', format: 'character duel, split screen',
-          cast: Object.values(NAMES), music: 'bahun-ko-khasi-bgm.m4a', caption_band: [BAND.top, BAND.bottom] },
+          cast: Object.values(NAMES), caption_band: [BAND.top, BAND.bottom] },
   timeline: [
     { kind: 'title', start: 0, end: DURATION, text: 'RNN k ho?', data: { english: 'What is an RNN?' } },
     ...LINES.map(l => ({ kind: 'caption', start: l.t, end: l.end, text: l.text,
