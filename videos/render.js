@@ -4,7 +4,7 @@
    node render.js cnn-kernel --stills 3,12.5       PNG stills -> cnn-kernel/out/stills/
    node render.js svm-kernel --from 38 --to 72     part of the timeline (for quick checks)
    node render.js cnn-kernel --query theme=ember   extra URL parameters for the page
-   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, 10M)
+   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, 6M)
    node render.js rnn --no-music                   leave out the music the page asks for
 
    A video folder holds an index.html that defines window.renderAt(t) and window.DURATION.
@@ -30,7 +30,7 @@ const DIR = path.join(__dirname, name);
 const FPS = Number(opt('fps', 30));
 const WORKERS = Number(opt('workers', 4));
 const QUERY = opt('query', '');
-const CRF = opt('crf', '20'), MAXRATE = opt('maxrate', '10M');
+const CRF = opt('crf', '20'), MAXRATE = opt('maxrate', '6M');
 const OUT = path.resolve(DIR, opt('out', `out/${name}.mp4`));
 const FRAMES = path.join(DIR, 'frames');
 const PAGE = 'file://' + path.join(DIR, 'index.html') + '?render=1' + (QUERY ? '&' + QUERY : '');

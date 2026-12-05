@@ -5,6 +5,9 @@
    node publish.js cnn-kernel --dry-run   print what would be stored, without contacting Supabase
    node publish.js cnn-kernel --query theme=ember   read the page with the same URL parameters it was rendered with
 
+   It then writes <video-folder>/published.json. Commit and push that file: it is what starts the
+   voiceover workflow on GitHub.
+
    Everything stored is read from the video's own page: window.META, window.TIMELINE,
    window.DURATION, window.SIZE and window.FPS. Needs SUPABASE_URL and SUPABASE_SECRET_KEY.
 */
@@ -92,5 +95,8 @@ async function call(method, url, key, headers, body) {
     await call('POST', `${base}/rest/v1/video_segments`, key, { 'Content-Type': 'application/json' },
       JSON.stringify(segments.map(seg => ({ ...seg, video_id: row.id }))));
   }
+  fs.writeFileSync(path.join(__dirname, name, 'published.json'), JSON.stringify({
+    slug: video.slug, video_id: row.id, storage_path: video.storage_path, file_size_bytes: video.file_size_bytes,
+    duration_seconds: video.duration_seconds, published_at: video.updated_at }, null, 2) + '\n');
   console.log(`published ${name}: video ${row.id}, ${(video.file_size_bytes / 1e6).toFixed(1)} MB, ${segments.length} timeline segments`);
 })().catch(err => { console.error(err.message); process.exit(1); });

@@ -1,59 +1,59 @@
-/* RNN k ho?: a 30-second vertical video split into two equal halves, each the full width.
+/* RNN k ho?: a 38-second vertical video split into two equal halves, each the full width.
    The top half is a diagram explaining recurrent neural networks. The bottom half is footage of
    the four characters from the Twake Production cartoon arguing about it: whoever is speaking
-   fills it. A band centred on the join between the halves carries the speaker's name and their
-   line, in Nepali written in Roman script.
+   fills it. A band centred on the join between the halves is left blank. What the characters
+   say is never drawn: the lines below are stored as subtitles, with their timing and speaker,
+   and the voiceover step adds captions and voices later.
    Every frame is a pure function of the time t (seconds); see ../lib/kit.js and ../render.js. */
 (() => {
 'use strict';
 
-const { W, H, TH, ctx, TAU, clamp, lerp, prog, eio, eo, eob, E, win, rad, rgba, plain, glowStroke, glowFill, mk, show } = window.Kit;
-const POS = TH.pos, NEG = TH.neg, ACC = TH.accent, INK = TH.ink, LIT = TH.lit;
-const DURATION = 30;
-const BAND = { top: 868, bottom: 1052 };       // the caption band, centred on the join between the halves (y = 960)
+const { W, H, TH, ctx, TAU, clamp, lerp, prog, eio, eo, eob, E, win, rad, rgba, glowStroke, glowFill, mk } = window.Kit;
+const POS = TH.pos, NEG = TH.neg, ACC = TH.accent, INK = TH.ink, LIT = TH.lit, GRID = TH.grid;
+const DURATION = 38;
+const T0 = 8;                                  // the opening runs until here; then the explainer starts
+const BAND = { top: 868, bottom: 1052 };       // the blank caption band, centred on the join between the halves (y = 960)
 const FOOT = { y: BAND.bottom, h: H - BAND.bottom };      // where the footage shows: from under the band to the bottom
 const SP = window.SPRITES;
 const mix = (p, q, k) => [0, 1, 2].map(i => Math.round(lerp(p[i], q[i], k)));
 
-/* ------------------------------------------------------------------- cast */
-const CAST = {
-  muji: { name: 'Muji', color: POS },
-  sere: { name: 'Sere', color: NEG },
-  sarki: { name: 'Sarki', color: ACC },
-  bahun: { name: 'Bahun', color: [255, 186, 108] },
-};
-const LINES = [                                // [starts at, who, line, the same in English]; the footage in sprites.js follows this order
-  [0.0, 'bahun', 'RNN pani normal neural network jastai ho. <b>Haina ho Sere?</b>', 'An RNN is just like a normal neural network. Isn\'t it, Sere?'],
-  [3.8, 'sere', '<b>Haina!</b> Tyo le sabai ekai choti herxa. RNN le ek ek gardai padhxa.', 'No! That one looks at everything at once. An RNN reads one piece at a time.'],
-  [8.4, 'sarki', 'Ani aghi ko kura yaad rakhdai janxa. Tyo yaad nai <b>hidden state</b> ho.', 'And it keeps remembering what came before as it goes. That memory is the hidden state.'],
-  [13.0, 'muji', 'Tyaso vaye harek word lai chuttai network chahinxa hola?', 'So does every word need its own separate network?'],
-  [16.6, 'sarki', '<b>Chahidaina.</b> Eutai network ho, ghumi ghumi tyahi feri chalxa.', 'It does not. It is one network, and the same one runs again and again in a loop.'],
-  [20.8, 'bahun', 'Lamo sentence ni sabai yaad hunxa hola. <b>Haina ho Sere?</b>', 'It must remember all of a long sentence too. Isn\'t that right, Sere?'],
-  [24.6, 'sere', '<b>Hunna.</b> Lamo vayo vane suru ko kura birsinxa. Tyahi vayera <b>LSTM</b> banyo.', 'It does not. When it gets long, it forgets the beginning. That is why the LSTM was made.'],
-].map(([t, who, html, english], i, all) => ({
-  t, end: i + 1 < all.length ? all[i + 1][0] : DURATION, who, html, english,
-  tag: mk('who', CAST[who].name.toUpperCase(), `--c:${CAST[who].color.join(',')}`),
-  el: mk('line', html),
-}));
-const lineAt = t => { let k = 0; LINES.forEach((l, i) => { if (t >= l.t) k = i; }); return k; };
+/* ----------------------------------------------------------------- script
+   The subtitles: [starts at, who, line, the same in English]. Each runs until the next starts. */
+const NAMES = { muji: 'Muji', sere: 'Sere', sarki: 'Sarki', bahun: 'Bahun' };
+const LINES = [
+  [1.2, 'muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur',
+    { fixed: true, say: 'होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video: never rewritten, and `say` is how a voice reads it
+  [4.5, 'muji', 'Yo RNN vanne chij k ho yaar?', 'What is this RNN thing, man?'],
+  [8.0, 'bahun', 'RNN pani normal neural network jastai ho. Hoina ho Sere?', 'An RNN is just like a normal neural network. Isn\'t it, Sere?'],
+  [11.8, 'sere', 'Hoina! Tyo le sabai ekai choti herxa. RNN le ek ek gardai padhxa.', 'No! That one looks at everything at once. An RNN reads one piece at a time.'],
+  [16.4, 'sarki', 'Ani aghi ko kura yaad rakhdai janxa. Tyo yaad nai hidden state ho.', 'And it keeps remembering what came before as it goes. That memory is the hidden state.'],
+  [21.0, 'muji', 'Tyaso vaye harek word lai chuttai network chahinxa hola?', 'So does every word need its own separate network?'],
+  [24.6, 'sarki', 'Chahidaina. Eutai network ho, ghumi ghumi tyahi feri chalxa.', 'It does not. It is one network, and the same one runs again and again in a loop.'],
+  [28.8, 'bahun', 'Lamo sentence ni sabai yaad hunxa hola. Hoina ho Sere?', 'It must remember all of a long sentence too. Isn\'t that right, Sere?'],
+  [32.6, 'sere', 'Hunna. Lamo vayo vane suru ko kura birsinxa. Tyahi vayera LSTM banyo.', 'It does not. When it gets long, it forgets the beginning. That is why the LSTM was made.'],
+].map(([t, who, text, english, extra], i, all) => ({ t, end: i + 1 < all.length ? all[i + 1][0] : DURATION, who, text, english, ...extra }));
 
 /* ----------------------------------------- bottom half: the character footage
-   One picture per frame of footage, loaded when it is needed and dropped again soon after. */
+   The shots, in the order sprites.js lists them. The first runs under the music-only start and
+   the catchphrase; after that each shot is one line. One picture per frame of footage, loaded
+   when it is needed and dropped again soon after. */
+const SHOT_STARTS = [0, 4.5, 8.0, 11.8, 16.4, 21.0, 24.6, 28.8, 32.6];
+const shotAt = t => { let k = 0; SHOT_STARTS.forEach((s, i) => { if (t >= s) k = i; }); return k; };
 const loaded = new Map();
 function footage(k, f) {
   const key = k * 1000 + f;
   if (!loaded.has(key)) {
     const img = new Image();
-    img.src = `${SP.lines[k].dir}/${String(f + 1).padStart(3, '0')}.jpg`;
+    img.src = `${SP.shots[k].dir}/${String(f + 1).padStart(3, '0')}.jpg`;
     loaded.set(key, img.decode().then(() => img));
     if (loaded.size > 24) loaded.delete(loaded.keys().next().value);
   }
   return loaded.get(key);
 }
-const footageFrame = (t, k) => Math.min(SP.lines[k].frames - 1, Math.floor((t - LINES[k].t) * SP.fps + 1e-6));
+const footageFrame = (t, k) => Math.min(SP.shots[k].frames - 1, Math.floor((t - SHOT_STARTS[k]) * SP.fps + 1e-6));
 
 function drawFootage(t, k, img) {
-  const push = 1 + 0.045 * (1 - eo(prog(t, LINES[k].t, LINES[k].t + 0.35))) * (k ? 1 : 0);      // a small push-in on every cut
+  const push = 1 + 0.045 * (1 - eo(prog(t, SHOT_STARTS[k], SHOT_STARTS[k] + 0.35))) * (k ? 1 : 0);     // a small push-in on every cut
   ctx.save(); ctx.beginPath(); ctx.rect(0, FOOT.y, W, FOOT.h); ctx.clip();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.translate(W / 2, FOOT.y + FOOT.h / 2); ctx.scale(push, push);
@@ -63,16 +63,16 @@ function drawFootage(t, k, img) {
   shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = shade; ctx.fillRect(0, FOOT.y, W, FOOT.h);
 }
-function drawBand(k) {                         // the caption band on the join, edged in the speaker's colour
-  const c = CAST[LINES[k].who].color;
-  ctx.fillStyle = rgba(TH.panel, 0.95); ctx.fillRect(0, BAND.top, W, BAND.bottom - BAND.top);
-  ctx.fillStyle = rgba(c, 0.1); ctx.fillRect(0, BAND.top, W, BAND.bottom - BAND.top);
-  for (const y of [BAND.top, BAND.bottom]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); glowStroke(rgba(c, 1), 3.5, 20); }
+function drawBand() {                          // the blank band on the join: captions are added to it later, never here
+  ctx.fillStyle = rgba(TH.panel, 1); ctx.fillRect(0, BAND.top, W, BAND.bottom - BAND.top);
+  for (const y of [BAND.top, BAND.bottom]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); glowStroke(rgba(GRID, 0.7), 2.5, 14); }
 }
 
 /* --------------------------------------------------- top half: the explainer
-   A sentence goes into a network word by word. First one cell, then the same cell drawn once
-   per word, then a longer sentence that pushes the first word out of its memory. */
+   Times in this section count from T0, when the explainer starts. A sentence goes into a network
+   word by word. First one cell, then the same cell drawn once per word, then a longer sentence
+   that pushes the first word out of its memory. */
+const ED = DURATION - T0;                      // how long the explainer runs
 const WORDS = ['Bahun', 'le', 'bakhra', 'bokxa', 'ani', 'ghar', 'tira', 'janxa'];
 const HUES = [POS, NEG, ACC, LIT, [255, 170, 90], [170, 140, 255], [90, 230, 190], [255, 225, 110]];
 const TOK_Y = 392, CELL_Y = 580, BAR = { x: 300, y: 744, w: 480, h: 38 }, PITCH = 250, X0 = 165;
@@ -83,14 +83,14 @@ const MORE = [21.2, 22.0, 22.8, 23.6];         // four more words
 const DECAY = 0.62;                            // how much of the old memory survives each new word
 const LABELS = {
   normal: { a: 0, b: 4.2, text: 'NORMAL NETWORK', english: 'Normal network' },
-  rnn: { a: 4.2, b: DURATION, text: 'RNN', english: 'RNN' },
+  rnn: { a: 4.2, b: ED, text: 'RNN', english: 'RNN' },
   state: { a: 8.9, b: 25.0, text: 'HIDDEN STATE = yaad', english: 'Hidden state = memory' },
   apart: { a: 14.2, b: 16.7, text: 'chuttai chuttai network?', english: 'A separate network for each?' },
   same: { a: 16.9, b: 24.4, text: 'eutai network, eutai weight', english: 'One network, one set of weights' },
-  forgot: { a: 25.2, b: DURATION, text: 'suru ko ‘Bahun’ birsiyo', english: 'It forgot ‘Bahun’ from the start' },
-  lstm: { a: 27.0, b: DURATION, text: 'LSTM: lamo yaad rakhxa', english: 'LSTM: keeps long memories' },
+  forgot: { a: 25.2, b: ED, text: 'suru ko ‘Bahun’ birsiyo', english: 'It forgot ‘Bahun’ from the start' },
+  lstm: { a: 27.0, b: ED, text: 'LSTM: lamo yaad rakhxa', english: 'LSTM: keeps long memories' },
 };
-const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= DURATION ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
+const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= ED ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
 
 function pulse(x0, y0, x1, y1, k, color) {     // a dot of light travelling from one point to another
   for (let tail = 5; tail >= 0; tail--) {
@@ -215,21 +215,20 @@ const camera = t => ({ el: rad(34), az: rad(lerp(-5, 5, t / DURATION)), S: 46, c
 let newest = 0;
 
 function render(t) {
-  const k = lineAt(t), f = footageFrame(t, k), turn = ++newest;
-  if (f + 1 < SP.lines[k].frames) footage(k, f + 1);         // have the next picture on its way
+  const k = shotAt(t), f = footageFrame(t, k), turn = ++newest;
+  if (f + 1 < SP.shots[k].frames) footage(k, f + 1);         // have the next picture on its way
   return footage(k, f).then(img => {
     if (turn !== newest) return;               // a later frame was asked for while this one was loading
     window.Kit.begin(camera(t));
     window.Kit.dress();
-    drawExplainer(t);
+    const diagram = E(t, T0 - 0.7, T0 + 0.1);  // during the opening the top half holds only the title
+    if (diagram > 0) { ctx.save(); ctx.globalAlpha = diagram; drawExplainer(t - T0); ctx.restore(); }
     drawFootage(t, k, img);
-    drawBand(k);
+    drawBand();
     window.Kit.end(t);
-    show(title, 1);
-    LINES.forEach((line, i) => {
-      const a = i === 0 ? 1 - prog(t, line.end - 0.1, line.end) : win(t, line.t, line.end, 0.12, 0.1);
-      show(line.tag, a); show(line.el, a, (1 - eo(prog(t, line.t, line.t + 0.25))) * (i ? 10 : 0));
-    });
+    const big = 1 - E(t, T0 - 1.0, T0 - 0.2);  // the title starts large in the middle of the top half, then moves up
+    title.style.opacity = '1';
+    title.style.transform = `translateY(${(big * 232).toFixed(2)}px) scale(${(1 + big * 0.85).toFixed(4)})`;
   });
 }
 
@@ -238,14 +237,14 @@ window.Kit.start({
   ready: footage(0, 0),
   music: { file: '../../assets/music/krishna-theme-flute-cover.m4a', start: 11, volume: 0.6 },
   meta: { title: 'RNN k ho?', topic: 'Recurrent neural networks', language: 'Nepali in Roman script', format: 'character duel, split screen',
-          cast: Object.values(CAST).map(c => c.name), music: 'krishna-theme-flute-cover.m4a' },
+          cast: Object.values(NAMES), music: 'krishna-theme-flute-cover.m4a', caption_band: [BAND.top, BAND.bottom] },
   timeline: [
     { kind: 'title', start: 0, end: DURATION, text: 'RNN k ho?', data: { english: 'What is an RNN?' } },
-    ...LINES.map((l, i) => ({ kind: 'caption', start: l.t, end: l.end, text: plain(l.html),
-      data: { speaker: CAST[l.who].name, english: l.english, clip: SP.lines[i].clip } })),
-    { kind: 'label', start: 0, end: 20.8, text: WORDS.slice(0, 4).join(' '), data: { english: 'The Bahun carries the goat', role: 'example sentence' } },
-    { kind: 'label', start: 20.8, end: DURATION, text: WORDS.join(' '), data: { english: 'The Bahun carries the goat and heads home', role: 'example sentence' } },
-    ...Object.values(LABELS).map(l => ({ kind: 'label', start: l.a, end: l.b, text: l.text, data: { english: l.english } })),
+    ...LINES.map(l => ({ kind: 'caption', start: l.t, end: l.end, text: l.text,
+      data: { speaker: NAMES[l.who], english: l.english, clip: SP.shots[shotAt(l.t)].clip, ...(l.fixed ? { fixed: true, say: l.say } : {}) } })),
+    { kind: 'label', start: T0, end: T0 + 20.8, text: WORDS.slice(0, 4).join(' '), data: { english: 'The Bahun carries the goat', role: 'example sentence' } },
+    { kind: 'label', start: T0 + 20.8, end: DURATION, text: WORDS.join(' '), data: { english: 'The Bahun carries the goat and heads home', role: 'example sentence' } },
+    ...Object.values(LABELS).map(l => ({ kind: 'label', start: T0 + l.a, end: T0 + l.b, text: l.text, data: { english: l.english } })),
   ],
   render,
 });

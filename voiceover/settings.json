@@ -1,0 +1,14 @@
+{
+  "llm_model": "x-ai/grok-4.3",
+  "tts_model": "gemini-3.8-flash-tts",
+  "suffix": "vulgar",
+  "words_per_second": 2.4,
+  "max_speed": 1.2,
+  "loudness_lufs": -14,
+  "voices": {
+    "Muji": { "voice": "Puck", "style": "a cheeky young man, giggling and teasing his friends, quick and casual" },
+    "Sere": { "voice": "Fenrir", "style": "a loud know-it-all correcting his friend, mocking and impatient" },
+    "Sarki": { "voice": "Charon", "style": "a calm, dry friend explaining patiently, a little smug" },
+    "Bahun": { "voice": "Algenib", "style": "a gruff older man who is confidently wrong, grumbling" }
+  }
+}

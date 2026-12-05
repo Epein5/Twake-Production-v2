@@ -11,14 +11,10 @@
   .t { position: absolute; opacity: 0; }
   b { font-weight: inherit; color: var(--accent); }
 
-  /* Top half: the explainer. Its text starts below the 220 px the apps cover at the top. */
+  /* Top half: the explainer. Its text starts below the 220 px the apps cover at the top.
+     Nothing the characters say is written on screen; the band on the join is left blank. */
   .title { left: 0; width: 1080px; top: 228px; text-align: center; font-family: 'Inter Display', 'Inter', sans-serif;
-           font-size: 76px; line-height: 1; font-weight: 700; letter-spacing: -.03em; }
-
-  /* The caption band on the join between the two halves. Text stays left of the apps' button column. */
-  .who { left: 60px; top: 882px; padding: 5px 16px 6px; border-radius: 11px; background: rgb(var(--c)); color: rgb(var(--panel-rgb));
-         font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700; letter-spacing: .14em; }
-  .line { left: 60px; top: 932px; width: 890px; font-size: 43px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
+           font-size: 76px; line-height: 1; font-weight: 700; letter-spacing: -.03em; transform-origin: 50% 50%; }
   #fade { position: absolute; inset: 0; background: #05060d; opacity: 0; }
 </style>
 </head>
