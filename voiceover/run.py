@@ -50,15 +50,18 @@ NAMES = GAALI[0] if GAALI else []                                         # the 
 GAALI = sorted({tuple(g.split()) for row in GAALI for g in row}, key=len, reverse=True)
 PROMPT_WORDS = ' '.join(re.findall(r'[a-z]+', PROMPT.lower()))             # to catch a line that copies the prompt's examples
 INSIDE = {pair for g in GAALI for pair in zip(g, g[1:])}                   # word pairs inside one gaali, such as "ko xora": never counted as a worn-out phrase
-SWEAR = {word for g in GAALI for word in g}                              # every word of the prompt's gaali
+SWEAR = {word for g in GAALI for word in g}
+FAVOURITES = set(SETTINGS.get('favourites', {}).get('gaali', []))                              # every word of the prompt's gaali
 FORMAT = '''
 
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
 {"lines": [{"n": 1, "caption": "..."}]}
-- "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": what you add is gaali, roast and comeback.
+- "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": what you add is gaali, roast, joke and comeback.
 - "pick" is this line's hand of names to call the friend: use one or two of them and add other gaali around them. Every line gets a different hand, so the swearing changes from line to line.
 - A line marked "fixed" is a catchphrase: return it exactly as it is.
 - A line marked "comeback" opens with a comeback, a sentence of its own about the friend, then says its own line whole. No other line has one.
+- A line marked "joke" also tells a your-mom ("mom") or your-dad ("dad") joke about the friend, built from the topic.
+- A line marked "curse" also has "teri aama ko" with its own tech word ("Teri aama ko RNN!").
 - A line that comes with "last_try" and "problem" was written before and broke a rule: write it again so that the problem is gone.
 - Return every line you were given, each with the "n" it came with.'''
 SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. You will be given a JSON object with "lines". Reply with one JSON object and nothing else:
@@ -183,6 +186,16 @@ def deal(name, asks, hand=3):
     deck = random.Random(name).sample(NAMES, len(NAMES))
     for i, ask in enumerate(a for a in asks if not a.get('fixed') and deck):
         ask['pick'] = [deck[(2 * i + k) % len(deck)] for k in range(min(hand, len(deck)))]
+    # Every few plain lines carry a your-mom or your-dad joke, by turns: left to choose, the model tells none or one on every line.
+    jokes = SETTINGS.get('jokes', {})
+    every, kinds = jokes.get('every', 0), jokes.get('kinds', [])
+    for i, ask in enumerate(a for a in asks if not a.get('fixed') and not a.get('comeback')):
+        if every and kinds and i % every == every - 1:
+            ask['joke'] = kinds[i // every % len(kinds)]
+            ask.update({k: ask[k] + jokes.get('words', 0) for k in ('min_words', 'max_words') if k in ask})
+        elif every and i % every == 0:             # and others swear by the friend's mother with the line's tech word
+            ask['curse'] = True
+            ask.update({k: ask[k] + jokes.get('curse_words', 0) for k in ('min_words', 'max_words') if k in ask})
 
 
 def worn_out(lines, got):
@@ -194,6 +207,7 @@ def worn_out(lines, got):
     such a pair: "kukur ko xora" and "randi ko xora" are different names. And no comeback, which is a line's
     opening sentence, may share two runs of three words, gaali aside, with a comeback before it."""
     limit, seen, told, bad = max(2, len(lines) // 4), {}, {}, {}
+    favoured = max(limit, round(len(lines) * SETTINGS.get('favourites', {}).get('share', 0)))     # the favourites may come back more often
     for l in lines:
         if l.get('fixed'):
             continue
@@ -203,7 +217,7 @@ def worn_out(lines, got):
         first = re.findall(r'[a-z]+', re.split(r'[.!?]', got[l['n']], maxsplit=1)[0].lower()) if l.get('comeback') else []      # the comeback is the opening sentence
         story = {t for t in zip(first, first[1:], first[2:]) if not SWEAR & set(t)} - set(zip(own, own[1:], own[2:]))
         again = sorted(t for t in story if t in told and sum(told.get(u) == told[t] for u in story) > 1)   # one shared run is the way a comeback ends, not its story
-        spent = sorted(g for g in names - set(l.get('pick', [])) if seen.get(g, 0) >= limit)
+        spent = sorted(g for g in names - set(l.get('pick', [])) if seen.get(g, 0) >= (favoured if g in FAVOURITES else limit))
         over = sorted(p for p in pairs if seen.get(p, 0) >= limit)
         if again:
             bad[l['n']] = f'"{" ".join(again[0])}": this comeback tells the story that line {told[again[0]]} told. Make up a different story here'
@@ -242,6 +256,11 @@ def caption_problem(line, text):
     copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
     if copied:
         return f'"{copied}" is copied from the examples you were shown: they only show the shape, make up your own'
+    if line.get('curse') and 'teri aama ko' not in ' '.join(said):
+        return 'this line is marked "curse" and has no "teri aama ko" with its tech word: add it, at the start or as the last jab'
+    joke = {'mom': 'aama', 'dad': 'bau'}.get(line.get('joke'))
+    if joke and joke not in said:
+        return f'this line is marked "joke": "{line["joke"]}" and has no joke about the friend\'s {joke}: add one, built from the topic'
     if line.get('comeback'):                       # the comeback is about the friend: it must not swallow the speaker's own line
         first, mine = re.findall(r'[a-z]+', re.split(r'[.!?]', text, maxsplit=1)[0].lower()), own.split()
         if {tuple(first[i:i + 4]) for i in range(len(first) - 3)} & {tuple(mine[i:i + 4]) for i in range(len(mine) - 3)}:
