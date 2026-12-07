@@ -53,6 +53,7 @@ jobs:
         env:
           NAMES: ${{ steps.find.outputs.names }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           ELEVEN_LABS_API_KEY: ${{ secrets.ELEVEN_LABS_API_KEY }}
           FISHAUDIO_API_KEY: ${{ secrets.FISHAUDIO_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

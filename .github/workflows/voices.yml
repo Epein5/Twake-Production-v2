@@ -1,4 +1,4 @@
-# Lists the ElevenLabs voices the key can use and stores a short test clip of each,
+# Lists the ElevenLabs or Gemini voices the key can use and stores a short test clip of each,
 # for choosing the characters' voices in voiceover/settings.json. Started by hand only.
 name: Voices
 
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       voices:
-        description: Voice ids to test, separated by spaces. Empty lists the account's voices and Nepali library voices.
+        description: Voice ids to test, separated by spaces; start with gemini for Gemini voices. Empty lists the ElevenLabs account's voices and Nepali library voices.
         required: false
 
 permissions:
@@ -22,11 +22,12 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
-      # The log is public: voices.py prints voice ids and ElevenLabs' own labels, never a key or a link.
+      # The log is public: voices.py prints voice ids and the providers' own labels, never a key or a link.
       - name: List and test the voices
         env:
           VOICES: ${{ inputs.voices }}
           ELEVEN_LABS_API_KEY: ${{ secrets.ELEVEN_LABS_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python3 voiceover/voices.py $VOICES

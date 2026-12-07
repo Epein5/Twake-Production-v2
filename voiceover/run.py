@@ -24,6 +24,7 @@ Needs ffmpeg with the Inter font installed, and these in the environment:
 SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY, and ELEVEN_LABS_API_KEY or FISHAUDIO_API_KEY.
 """
 import array
+import base64
 import datetime
 import hashlib
 import json
@@ -278,7 +279,10 @@ class NoCredit(Exception):
     """The account cannot use this speech model: no credit left, or the plan does not allow the model or the voice."""
 
 
-PROVIDERS = {'elevenlabs': 'ElevenLabs', 'fish': 'Fish Audio'}
+PROVIDERS = {'gemini': 'Gemini', 'elevenlabs': 'ElevenLabs', 'fish': 'Fish Audio'}
+# Gemini 3.8 reads square brackets as speaker names: a mood cue becomes a sound in angle brackets and a style for the whole line.
+GEMINI_CUES = {'laughing': ('<laugh>', 'laughing, mocking'), 'angry': ('', 'angry, shouting'), 'excited': ('', 'excited, fast'),
+               'shouting': ('', 'shouting loudly'), 'whispering': ('', 'whispered'), 'sighing': ('<sigh>', 'fed up')}
 ELEVEN_TAGS = {'laughing': 'laughs', 'shouting': 'shouts', 'whispering': 'whispers', 'sighing': 'sighs'}   # ElevenLabs' words for the mood cues
 
 
@@ -290,10 +294,46 @@ def to_samples(data, tempo=1.0):
     return done.stdout if done.returncode == 0 and len(done.stdout) > RATE // 2 else b''
 
 
+def gemini_text(text, speaker):
+    """A line for Gemini: (the words, with a mood cue turned into a sound tag, and the style of the whole line).
+
+    The style is the cue's when the line has one, otherwise the character's own from settings.json, and stays a few words long:
+    a long one makes the voice drift. Stage directions are never written into the words."""
+    cue = re.match(r'\[(\w+)\]\s*', text)
+    tag, style = GEMINI_CUES.get(cue.group(1), ('', '')) if cue else ('', '')
+    words = re.sub(r'\[[^\]]*\]\s*', '', text).strip()
+    return (f'{tag} {words}' if tag else words), style or SETTINGS['voices'][speaker].get('gemini', {}).get('style', '')
+
+
+def gemini_audio(data):
+    """The WAV in a reply from Gemini's Interactions API: the last audio the model gave back."""
+    reply = json.loads(data)
+    for step in reversed(reply.get('steps', [])):
+        for part in reversed(step.get('content') or []):
+            if part.get('data') and (part.get('type') == 'audio' or str(part.get('mime_type', '')).startswith('audio')):
+                return base64.b64decode(part['data'])
+    return b''
+
+
+def wait_asked(data):
+    """How long a refusal for too many requests says to wait, in seconds, if it says."""
+    found = re.search(rb'"retryDelay":\s*"(\d+)', data or b'')
+    return int(found.group(1)) if found else 0
+
+
 def speak(text, speaker, engine):
     """One line of speech, as 16-bit mono samples at RATE."""
     voice, name = SETTINGS['voices'][speaker][engine['provider']], PROVIDERS[engine['provider']]
-    if engine['provider'] == 'elevenlabs':
+    if engine['provider'] == 'gemini':
+        # Gemini 3.8 takes Devanagari as it is and finds the language itself; it sends a whole WAV at 24 kHz, and takes no speed.
+        words, style = gemini_text(text, speaker)
+        url = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+        head = {'x-goog-api-key': secret('GOOGLE_API_KEY', 'GEMINI_API_KEY'), 'Content-Type': 'application/json'}
+        part = {'type': 'text', 'text': words, **({'annotations': [{'type': 'speech_metadata', 'style': style}]} if style else {})}
+        body = {'model': engine['model'], 'input': [{'type': 'user_input', 'content': [part]}], 'response_format': {'type': 'audio'},
+                'generation_config': {'speech_config': [{'voice': voice['id']}]}}
+        tempo, refused = voice.get('speed', 1), (400, 401, 403, 404)          # a key or plan that does not allow it, or a voice that is gone
+    elif engine['provider'] == 'elevenlabs':
         # The newest models take no speed, so a voice's speed is applied afterwards. Samples above 24 kHz need a higher plan.
         text = re.sub(r'^\[(\w+)\]', lambda m: f'[{ELEVEN_TAGS.get(m.group(1), m.group(1))}]', text)
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice['id']}?output_format=pcm_24000"
@@ -310,7 +350,7 @@ def speak(text, speaker, engine):
     for attempt in range(6):
         status, data = http('POST', url, head, body, timeout=180)
         if status == 200:
-            samples = to_samples(data, tempo)
+            samples = to_samples(gemini_audio(data) if engine['provider'] == 'gemini' else data, tempo)
             if samples:
                 return samples
             problem = 'the audio came back empty'
@@ -320,7 +360,10 @@ def speak(text, speaker, engine):
                 raise NoCredit(problem)
             if status not in (0, 408, 429, 500, 502, 503, 504):
                 break                              # a refusal that waiting will not change
-        time.sleep(min(3 * 2 ** attempt, 40))      # too many requests at once, or a passing fault: wait and try again
+        # too many requests at once, or a passing fault: wait as long as the reply asks, or longer each time, and try again
+        time.sleep(min(max(3 * 2 ** attempt, wait_asked(data) + 1), 65))
+    if problem.startswith('429'):
+        raise NoCredit(problem)                    # still too many after waiting: the day's or the plan's allowance is spent
     raise SystemExit(f'{name} could not say a line ({problem})')
 
 
@@ -344,7 +387,8 @@ def voice_line(line, new, engine, work, fresh):
     voice = SETTINGS['voices'][line['speaker']][engine['provider']]
     path, note = work / f"line{line['n']:02d}.wav", work / f"line{line['n']:02d}.json"
     want = {'say': new['say'], 'voice': voice['id'], 'voice_name': voice.get('name'), 'model': f"{engine['provider']}/{engine['model']}",
-            'speed': voice.get('speed', 1), **({'settings': SETTINGS.get('elevenlabs', {})} if engine['provider'] == 'elevenlabs' else {})}
+            'speed': voice.get('speed', 1), **({'settings': SETTINGS.get('elevenlabs', {})} if engine['provider'] == 'elevenlabs' else {}),
+            **({'style': gemini_text(new['say'], line['speaker'])[1]} if engine['provider'] == 'gemini' else {})}
     if path.exists() and note.exists() and not fresh:
         kept = json.loads(note.read_text())
         if all(kept.get(k) == v for k, v in want.items()):
@@ -373,7 +417,7 @@ def voice_all(lines, new, work, fresh):
             return label, [voice_line(line, new[line['n']], engine, work, fresh) for line in lines]
         except NoCredit as why:
             print(f"  {label}: the account cannot use it ({str(why).split(':')[0]}); using the next speech model for the whole video")
-    raise SystemExit('no speech model in settings.json could be used: add credit at ElevenLabs or Fish Audio, or list a free model')
+    raise SystemExit('no speech model in settings.json could be used: add credit at Gemini, ElevenLabs or Fish Audio, or list a free model')
 
 
 # ---------------------------------------------------------------- 3. timing

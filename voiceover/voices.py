@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Shows which ElevenLabs voices the key can use, and makes a short test clip of each.
+"""Shows which ElevenLabs or Gemini voices the key can use, and makes a short test clip of each.
 
     python3 voiceover/voices.py                 the account's own voices, then Nepali voices from the Voice Library
     python3 voiceover/voices.py <voice id> ...  test these voices only
+    python3 voiceover/voices.py gemini [voice ...]   Gemini's Nepali voices, then a test of the characters' Gemini voices
+                                                 (or of the voices named) and of a few Nepali men's voices
 
 For choosing each character's voice in settings.json. It prints one row per voice (id, name, what
 ElevenLabs says about it, and whether the test line could be spoken) and stores each test clip in
 the private videos bucket as lab/<voice id>.mp4, sound only. Voices the owner made or cloned are
 counted and not listed, because the workflow's log is public.
 
-Needs ffmpeg, and ELEVEN_LABS_API_KEY, SUPABASE_URL and SUPABASE_SECRET_KEY in the environment.
+Needs ffmpeg, SUPABASE_URL and SUPABASE_SECRET_KEY, and ELEVEN_LABS_API_KEY or GOOGLE_API_KEY, in the environment.
+Gemini clips are stored as lab/gemini-<voice>.mp4.
 """
 import json
 import re
 import subprocess
 import sys
+import time
 import urllib.parse
 
 import run
@@ -69,7 +73,69 @@ def test(voice_id):
     return problem
 
 
+GEMINI = 'https://generativelanguage.googleapis.com/v1beta'
+GEMINI_LINE = 'ओइ सेरे, यो भेक्टर इम्बेडिङ भनेको के हो साला? राम्ररी बुझाइदे न मुजी, म त केही बुझिनँ।'
+GEMINI_STYLE = 'annoyed, mocking'
+
+
+def gemini(method, path, body=None):
+    head = {'x-goog-api-key': run.secret('GOOGLE_API_KEY', 'GEMINI_API_KEY'), 'Content-Type': 'application/json'}
+    return run.http(method, GEMINI + path, head, body, timeout=180)
+
+
+def gemini_test(voice):
+    """Speaks the test line in one Gemini voice with the first Gemini model that will, and stores the clip."""
+    problem = 'settings.json lists no Gemini model'
+    for model in [e['model'] for e in run.SETTINGS['tts'] if e['provider'] == 'gemini']:
+        body = {'model': model, 'input': [{'type': 'user_input', 'content': [{'type': 'text', 'text': GEMINI_LINE,
+                'annotations': [{'type': 'speech_metadata', 'style': GEMINI_STYLE}]}]}],
+                'response_format': {'type': 'audio'}, 'generation_config': {'speech_config': [{'voice': voice}]}}
+        for attempt in range(4):
+            status, data = gemini('POST', '/interactions', body)
+            if status not in (429, 500, 503):
+                break
+            time.sleep(min(max(5 * 2 ** attempt, run.wait_asked(data) + 1), 65))
+        if status != 200:
+            problem = f'{model}: {status} {run.said(data)}'
+            continue
+        wav = run.gemini_audio(data)
+        seconds = len(run.tidy(run.to_samples(wav))) / run.RATE if wav else 0
+        if not seconds:
+            return f'{model}: the audio came back empty'
+        clip = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-vn', '-c:a', 'aac', '-b:a', '128k',
+                               '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'], input=wav, capture_output=True)
+        run.supabase('POST', f'/storage/v1/object/videos/lab/gemini-{voice}.mp4', clip.stdout,
+                     {'Content-Type': 'video/mp4', 'x-upsert': 'true'}, raw=True)
+        return f'{model}: ok, {seconds:.1f} s spoken ({len(GEMINI_LINE.split()) / seconds:.2f} words a second), clip stored'
+    return problem
+
+
+def gemini_main(wanted):
+    """Lists Gemini's Nepali voices, then tests the characters' voices and any asked for."""
+    rows = []
+    for query in ('language_code=ne-NP&page_size=200', 'language_code=ne&page_size=200'):
+        status, data = gemini('GET', f'/voices?{query}')
+        if status != 200:
+            print(f'the key may not list Gemini voices ({query}): {status} {run.said(data)}')
+            continue
+        found = json.loads(data).get('voices', [])
+        mine = [v for v in found if v.get('type') in ('prompted', 'replicated')]
+        print(f'{query}: {len(found)} voices' + (f', {len(mine)} of them made by the owner and not listed' if mine else ''))
+        for v in found:
+            if v not in mine and v.get('id') not in [r[0] for r in rows]:
+                said = ', '.join(str(v.get(k)) for k in ('language_code', 'accent', 'gender', 'pitch', 'persona') if v.get(k))
+                rows.append((v.get('id'), v.get('display_name', ''), said + ' | ' + str(v.get('description', ''))[:90]))
+    for voice_id, name, what in rows:
+        print(f'library | {voice_id} | {name} | {what}')
+    chosen = [v['gemini']['id'] for v in run.SETTINGS['voices'].values() if v.get('gemini')]
+    men = [r[0] for r in rows if 'male' in r[2].lower().replace('female', '')]
+    for voice in list(dict.fromkeys(wanted or chosen + men[:6]))[:TESTS]:
+        print(f'test | {voice} | {gemini_test(voice)}')
+
+
 def main():
+    if sys.argv[1:2] == ['gemini']:
+        return gemini_main(sys.argv[2:])
     status, data = eleven('GET', '/v1/user/subscription')
     if status == 200:
         plan = json.loads(data)
