@@ -22,7 +22,8 @@ What must not change:
 - Keep everything the line says. Every sentence and every fact in it must still be there: never drop part of a line to make room for swearing. Whoever watches must still learn the tech point.
 - Keep every technical word exactly as it is (RNN, hidden state, LSTM, overfitting, dropout, loss and so on).
 - Add no new facts and no extra explanation. What you add is gaali, roast and comeback.
-- A name the line says stays in it: "Hoina ho Sere?" keeps Sere.
+- A name the line says stays in it: "Oi Sere, yo k ho?" keeps Sere.
+- "Hoina ho Sere" is the catchphrase of the opening line only. No other line says it, and none ends with "hoina ho Sere?".
 
 How it is written:
 - Nepali the way people text it in Roman letters: "x" for छ (xa, xaina, garxa, hunxa), casual spellings. It must be real spoken Nepali, never a word-for-word translation from English. If the line you are given sounds stiff or wrong, fix it.

@@ -256,6 +256,8 @@ def caption_problem(line, text):
     copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
     if copied:
         return f'"{copied}" is copied from the examples you were shown: they only show the shape, make up your own'
+    if 'hoina ho sere' in ' '.join(said) and 'hoina ho sere' not in own:
+        return '"Hoina ho Sere" is the catchphrase of the opening only: no other line says it'
     if line.get('curse') and 'teri aama ko' not in ' '.join(said):
         return 'this line is marked "curse" and has no "teri aama ko" with its tech word: add it, at the start or as the last jab'
     joke = {'mom': 'aama', 'dad': 'bau'}.get(line.get('joke'))
@@ -404,15 +406,17 @@ def tidy(pcm):
 def voice_line(line, new, engine, work, fresh):
     """Speaks one line, whole. Returns (wav path, details)."""
     voice = SETTINGS['voices'][line['speaker']][engine['provider']]
+    take = voice.get('opening') if line.get('fixed') and (HERE.parent / voice.get('opening', '-')).is_file() else None    # the catchphrase, said once and kept
     path, note = work / f"line{line['n']:02d}.wav", work / f"line{line['n']:02d}.json"
     want = {'say': new['say'], 'voice': voice['id'], 'voice_name': voice.get('name'), 'model': f"{engine['provider']}/{engine['model']}",
             'speed': voice.get('speed', 1), **({'settings': SETTINGS.get('elevenlabs', {})} if engine['provider'] == 'elevenlabs' else {}),
-            **({'style': gemini_text(new['say'], line['speaker'])[1]} if engine['provider'] == 'gemini' else {})}
+            **({'style': gemini_text(new['say'], line['speaker'])[1]} if engine['provider'] == 'gemini' else {}),
+            **({'take': take, 'take_sha': hashlib.sha256((HERE.parent / take).read_bytes()).hexdigest()[:16]} if take else {})}
     if path.exists() and note.exists() and not fresh:
         kept = json.loads(note.read_text())
         if all(kept.get(k) == v for k, v in want.items()):
             return path, kept
-    samples = tidy(speak(new['say'], line['speaker'], engine))
+    samples = tidy(to_samples((HERE.parent / take).read_bytes(), voice.get('speed', 1)) if take else speak(new['say'], line['speaker'], engine))
     if len(samples) < RATE // 5:
         raise SystemExit(f"line {line['n']} came back silent")
     with wave.open(str(path), 'wb') as out:

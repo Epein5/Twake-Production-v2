@@ -22,7 +22,7 @@
   "voices": {
     "Muji": {
       "spoken": "मुजी",
-      "gemini": { "id": "Puck", "name": "Puck", "style": "cheeky, teasing", "speed": 1.1 },
+      "gemini": { "id": "Puck", "name": "Puck", "style": "cheeky, teasing", "speed": 1.1, "opening": "assets/voice/opening-muji-gemini.wav" },
       "elevenlabs": { "id": "TX3LPaxmHKxFdv7VOQHJ", "name": "Liam", "speed": 1.1 },
       "fish": {"id": "b1bd8f9991ce49cf803868292d6e3a09", "name": "युवा नेपाली वक्ता", "speed": 1.12}
     },
