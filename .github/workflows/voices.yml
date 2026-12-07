@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       voices:
-        description: Voice ids to test, separated by spaces; start with gemini for Gemini voices. Empty lists the ElevenLabs account's voices and Nepali library voices.
+        description: Voice ids to test, separated by spaces; start with gemini for Gemini voices, or opening for takes of the catchphrase. Empty lists the ElevenLabs account's voices and Nepali library voices.
         required: false
 
 permissions:

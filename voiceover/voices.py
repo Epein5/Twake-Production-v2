@@ -3,6 +3,7 @@
 
     python3 voiceover/voices.py                 the account's own voices, then Nepali voices from the Voice Library
     python3 voiceover/voices.py <voice id> ...  test these voices only
+    python3 voiceover/voices.py opening [voice ...]  ways of writing the opening catchphrase, spoken in Muji's Gemini voice
     python3 voiceover/voices.py gemini [voice ...]   Gemini's Nepali voices, then a test of the characters' Gemini voices
                                                  (or of the voices named) and of a few Nepali men's voices
 
@@ -133,7 +134,42 @@ def gemini_main(wanted):
         print(f'test | {voice} | {gemini_test(voice)}')
 
 
+# Ways of writing the opening catchphrase for Gemini: run together, it can come out as "Moina Hossein".
+OPENING = [('होइन हो सेरे, एए शेर बहादुर..', 'giggling, teasing'),
+           ('होइन हो, सेरे? एए, शेर बहादुर..', 'giggling, teasing'),
+           ('होइन हो, सेरे? <laugh> एए, शेर बहादुर!', 'playful, teasing'),
+           ('<giggle> होइन हो सेरे? ए ए, शेर बहादुर..', 'teasing, slow'),
+           ('होइ न हो, से रे? एए, शेर बहादुर..', 'giggling, speaking slowly'),
+           ('होइन हो सेरे? एए शेर बहादुर?', '')]
+
+
+def opening(voices):
+    """Speaks each way of writing the catchphrase in Muji's Gemini voice (or the voices named), and stores the clips."""
+    model = next(e['model'] for e in run.SETTINGS['tts'] if e['provider'] == 'gemini')
+    for voice in voices or [run.SETTINGS['voices']['Muji']['gemini']['id']]:
+        for k, (text, style) in enumerate(OPENING, start=1):
+            part = {'type': 'text', 'text': text, **({'annotations': [{'type': 'speech_metadata', 'style': style}]} if style else {})}
+            body = {'model': model, 'input': [{'type': 'user_input', 'content': [part]}], 'response_format': {'type': 'audio'},
+                    'generation_config': {'speech_config': [{'voice': voice}]}}
+            for attempt in range(4):
+                status, data = gemini('POST', '/interactions', body)
+                if status not in (429, 500, 503):
+                    break
+                time.sleep(min(max(5 * 2 ** attempt, run.wait_asked(data) + 1), 65))
+            wav = run.gemini_audio(data) if status == 200 else b''
+            if not wav:
+                print(f'opening {k} | {voice} | {status} {run.said(data)}')
+                continue
+            clip = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-vn', '-c:a', 'aac', '-b:a', '128k',
+                                   '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'], input=wav, capture_output=True)
+            run.supabase('POST', f'/storage/v1/object/videos/lab/opening-{voice}-{k}.mp4', clip.stdout,
+                         {'Content-Type': 'video/mp4', 'x-upsert': 'true'}, raw=True)
+            print(f'opening {k} | {voice} | stored')
+
+
 def main():
+    if sys.argv[1:2] == ['opening']:
+        return opening(sys.argv[2:])
     if sys.argv[1:2] == ['gemini']:
         return gemini_main(sys.argv[2:])
     status, data = eleven('GET', '/v1/user/subscription')
