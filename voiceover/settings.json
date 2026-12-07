@@ -38,7 +38,7 @@
     },
     "Bahun": {
       "spoken": "बाहुन",
-      "gemini": { "id": "Orus", "name": "Orus", "style": "smug, know-it-all", "speed": 1.1 },
+      "gemini": { "id": "ne-np-podcaster-2", "name": "Podcaster 2, Nepali", "style": "smug, know-it-all", "speed": 1.1 },
       "elevenlabs": { "id": "JBFqnCBsd6RMkjVDRZzb", "name": "George", "speed": 1.1 },
       "fish": {"id": "f86018b815414794b07efbe52a9134b1", "name": "गम्भीर पुरुष", "speed": 1.12}
     }
