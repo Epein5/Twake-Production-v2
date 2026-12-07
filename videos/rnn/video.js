@@ -24,12 +24,12 @@ const LINES = [
   [1.2, 'muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur',
     { fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video: never rewritten, and `say` is how a voice reads it
   [4.5, 'muji', 'Oi Sere, yo RNN vaneko k ho yar?', 'Hey Sere, what is this RNN, man?'],
-  [8.0, 'bahun', 'RNN vaneko ni arko neural network jastai ta ho ni. Hoina ho Sere?', 'An RNN is just like any other neural network. Isn\'t it, Sere?'],
+  [8.0, 'bahun', 'RNN vaneko ni arko neural network jastai ta ho ni. Kura sakiyo ni.', 'An RNN is just like any other neural network. End of story.'],
   [11.8, 'sere', 'Hoina! Normal network le sabai kura ekai choti herxa. RNN le chai ek ek word gardai padhxa.', 'No! A normal network looks at everything at once. An RNN reads one word at a time.'],
   [16.4, 'sarki', 'Ani agadi padheko kura samjhera rakhxa. Tyo samjhana lai nai hidden state vanxa.', 'And it keeps what it read before in mind. That memory is what is called the hidden state.'],
   [21.0, 'muji', 'Tyaso vaye harek word ko lagi xuttai network chahinxa hola ni?', 'So does every word need its own separate network?'],
   [24.6, 'sarki', 'Chahidaina. Network eutai ho, tehi network palai palo sabai word ma chalxa.', 'It does not. There is one network, and that same network runs on every word in turn.'],
-  [28.8, 'bahun', 'Jati lamo sentence vaye ni sabai samjhinxa hola ni. Hoina ho Sere?', 'However long the sentence, it must remember all of it. Isn\'t that right, Sere?'],
+  [28.8, 'bahun', 'Jati lamo sentence vaye ni sabai samjhinxa hola ni. Ho ki haina?', 'However long the sentence, it must remember all of it. Am I right or not?'],
   [32.6, 'sere', 'Samjhidaina. Sentence lamo vayo vane suru ko kura birsinxa. Tesaile ta LSTM baneko ho.', 'It does not. When the sentence gets long, it forgets the beginning. That is why the LSTM was made.'],
 ].map(([t, who, text, english, extra], i, all) => ({ t, end: i + 1 < all.length ? all[i + 1][0] : DURATION, who, text, english, ...extra }));
 
