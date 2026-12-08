@@ -128,7 +128,7 @@ const WORDS = ['biralo', 'bagh', 'momo'], ROLLS = ['17', '18', '19'];
 const VEC = [0.21, -0.63, 0.88, 0.05, -0.47], num = v => (v < 0 ? '-' : '') + Math.abs(v).toFixed(2);
 const ROWS = ['car ko price', 'gadi ko tel', 'cat ko khana'];
 const LABELS = {
-  ask: { a: T0 + 0.4, b: at(3) + 0.4, text: 'vector embedding = ?', english: 'What is a vector embedding?' },
+  whatIs: { a: T0 + 0.4, b: at(3) + 0.4, text: 'vector embedding = ?', english: 'What is a vector embedding?' },
   word: { a: T0 + 0.2, b: at(5), text: 'biralo', english: 'cat' },
   emb: { a: at(3) + 0.6, b: at(5), text: 'EMBEDDING', english: 'Embedding' },
   vec: { a: at(3) + 1.0, b: at(5), text: VEC.map(num).join('  ') + ' …', english: 'The numbers of the embedding' },
@@ -305,9 +305,9 @@ function drawList(t) {
   chip(LABELS.word.text, 216, 520, POS, eob(prog(t, LABELS.word.a, LABELS.word.a + 0.4)), 44);
   arrow(312, 520, 376, 520, INK, 0.7, E(t, LABELS.word.a + 0.4, LABELS.word.a + 0.9));
   write(LABELS.emb.text, CELL.x + 2.5 * CELL.w + 2 * CELL.gap, 432, ACC, 0.9 * shown(t, LABELS.emb), 32);
-  write(LABELS.what.text, CELL.x + 2.5 * CELL.w + 2 * CELL.gap, 520, INK, 0.8 * shown(t, LABELS.ask) * (1 - prog(t, LABELS.vec.a - 0.3, LABELS.vec.a)), 64, 'center', HEAVY);
+  write(LABELS.what.text, CELL.x + 2.5 * CELL.w + 2 * CELL.gap, 520, INK, 0.8 * shown(t, LABELS.whatIs) * (1 - prog(t, LABELS.vec.a - 0.3, LABELS.vec.a)), 64, 'center', HEAVY);
   cells(t, 520, 1, LABELS.vec.a, v => num(v), true);
-  write(LABELS.ask.text, 540, CAP_Y, INK, shown(t, LABELS.ask), 40);
+  write(LABELS.whatIs.text, 540, CAP_Y, INK, shown(t, LABELS.whatIs), 40);
   write(LABELS.isVec.text, 540, CAP_Y, ACC, shown(t, LABELS.isVec), 40);
 }
 
