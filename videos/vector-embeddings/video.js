@@ -30,16 +30,17 @@ const pace = (line, goesOn) => Math.max(3.6, tenth((line.split(/\s+/).length + (
 const SCRIPT = [
   ['muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur', 0,
     { seconds: 3.3, fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video, over the giggling shot: never rewritten
-  ['muji', 'Oi Sere, yo vector embedding vaneko k ho?', 'Hey Sere, what is this vector embedding thing?', 1],
+  ['muji', 'Oi Sere, yo vector embedding vaneko k ho? Sabai le yehi bhanxan.', 'Hey Sere, what is this vector embedding thing? Everybody keeps saying it.', 1],
+  ['sere', 'Sajilo xa. Text lai number ko list ma badalne ho.', 'It is simple. It turns text into a list of numbers.', 1],
+  ['sere', 'Yo list lai vector bhanxa.', 'That list is called a vector.', 0],
   ['bahun', 'Word ko roll number jastai ho ni. Ekdam simple xa.', 'It is like a roll number for a word. Dead simple.', 1],
-  ['sere', 'Hoina! Text lai number ko list ma badalne ho.', 'No! It turns text into a list of numbers.', 2],
-  ['sere', 'Tyo list chai naksa ma euta thau ho. Artha milne kura najik basxa.', 'That list is a place on a map. Things with similar meaning sit close together.', 0],
-  ['sere', 'Kukur ra biralo sangai, momo chai tadha.', 'Dog and cat side by side, momo far away.', 0],
+  ['sere', 'Hoina! Roll number le artha bhandaina. Tyo list chai naksa ma euta thau ho.', 'No! A roll number says nothing about meaning. That list is a place on a map.', 2],
+  ['sere', 'Artha milne kura najik basxa. Biralo ra bagh sangai, momo chai tadha.', 'Things with similar meaning sit close together. Cat and tiger side by side, momo far away.', 0],
   ['bahun', 'Tyaso vaye spelling milne word najik hola. Ho ki haina?', 'Then words that are spelled alike must be close. Am I right or not?', 1],
   ['sere', 'Hoina! Artha herxa. Car ra cat ko spelling milxa, tara tadha basxa.', 'No! It looks at meaning. Car and cat are spelled alike, but they sit far apart.', 1],
-  ['muji', 'Yo number kasle rakhxa ta?', 'So who sets these numbers?', 1],
-  ['sarki', 'Kasaile rakhdaina. Model le dherai text padhera afai sikxa.', 'Nobody sets them. A model learns them itself by reading a lot of text.', 2],
-  ['sarki', 'Ani yo search ma kaam lagxa.', 'And it is used in search.', 0],
+  ['muji', 'Oi Sere, yo number kasle rakhxa ta?', 'Hey Sere, so who sets these numbers?', 1],
+  ['sere', 'Kasaile rakhdaina. Model le dherai text padhera afai sikxa.', 'Nobody sets them. A model learns them itself by reading a lot of text.', 1],
+  ['sarki', 'Ani yo search ma kaam lagxa.', 'And it is used in search.', 2],
   ['sarki', 'Question ko ni embedding banau, ani najik ko text khoja.', 'Make an embedding of the question too, then look for the text nearest to it.', 0],
   ['bahun', 'Tyo ta keyword search nai vayo ni. Sajilo ta raixa.', 'That is just keyword search then. Easy, then.', 1],
   ['sarki', 'Hoina! Keyword le word khojxa. Yesle artha khojxa, word namile ni vetxa.', 'No! Keyword search looks for the word. This looks for the meaning, and finds it even when the words do not match.', 2],
@@ -63,6 +64,7 @@ LINES.forEach((l, i) => {
 const DURATION = clock;
 const at = n => LINES[n - 1].t;                // when line n starts, counting from 1
 const T0 = at(2) + 1.0;                        // the opening runs until here; then the explainer starts
+const M0 = at(6) + 2.2;                        // Sere has said "Hoina!" to the roll number: the map comes in
 
 /* ----------------------------------------- bottom half: the character footage
    The shots, in the order sprites.js lists them. The first runs under the music-only start and the
@@ -113,77 +115,78 @@ function drawBand() {                          // the blank band on the join: ca
    Eight scenes, each tied to the lines it is said over, so a change to the script moves the
    diagrams with it. Everything written in a diagram is in LABELS, which is also what is stored. */
 const SCENES = {
-  roll: [T0, at(4) + 1.6],                     // a word and its "roll number": the wrong idea
-  list: [at(4) + 1.6, at(5)],                  // a word turned into a list of numbers
-  map: [at(5), at(9)],                         // the list is a place on a map; meaning decides who is near
-  learn: [at(9), at(11)],                      // nobody sets the numbers: a model learns them from text
-  search: [at(11), at(13)],                    // embed the question, find the nearest text
-  keyword: [at(13), at(15)],                   // keyword search against embedding search
-  rag: [at(15), at(16)],                       // question, vector database, nearest chunks, LLM
-  joke: [at(16), DURATION],                    // searching for "intelligent"
+  list: [T0, at(5)],                           // the question, then a word turned into a list of numbers
+  roll: [at(5), M0],                           // a word and its "roll number": the wrong idea
+  map: [M0, at(10)],                           // the list is a place on a map; meaning decides who is near
+  learn: [at(10), at(12)],                      // nobody sets the numbers: a model learns them from text
+  search: [at(12), at(14)],                    // embed the question, find the nearest text
+  keyword: [at(14), at(16)],                   // keyword search against embedding search
+  rag: [at(16), at(17)],                       // question, vector database, nearest chunks, LLM
+  joke: [at(17), DURATION],                    // searching for "intelligent"
 };
-const WORDS = ['kukur', 'biralo', 'momo'], ROLLS = ['17', '18', '19'];
+const WORDS = ['biralo', 'bagh', 'momo'], ROLLS = ['17', '18', '19'];
 const VEC = [0.21, -0.63, 0.88, 0.05, -0.47], num = v => (v < 0 ? '-' : '') + Math.abs(v).toFixed(2);
 const ROWS = ['car ko price', 'gadi ko tel', 'cat ko khana'];
 const LABELS = {
-  text: { a: T0, b: at(5), text: 'TEXT', english: 'Text' },
-  words: { a: T0 + 0.3, b: at(4) + 1.6, text: WORDS.join(', '), english: 'dog, cat, momo' },
-  what: { a: T0 + 1.4, b: at(3) + 0.9, text: '?', english: 'What does each one become?' },
-  roll: { a: at(3) + 0.5, b: at(4) + 1.6, text: 'roll number?', english: 'A roll number?' },
-  rolls: { a: at(3) + 1.0, b: at(4) + 1.6, text: ROLLS.join(', '), english: '17, 18, 19' },
-  notId: { a: at(4) + 0.5, b: at(4) + 1.6, text: 'ID matra haina', english: 'It is not just an ID' },
-  word: { a: at(4) + 1.8, b: at(5), text: 'kukur', english: 'dog' },
-  emb: { a: at(4) + 2.4, b: at(5), text: 'EMBEDDING', english: 'Embedding' },
-  vec: { a: at(4) + 2.6, b: at(5), text: VEC.map(num).join('  ') + ' …', english: 'The numbers of the embedding' },
-  isVec: { a: at(4) + 5.0, b: at(5), text: 'number ko list = vector', english: 'A list of numbers = a vector' },
-  kukur: { a: at(5) + 0.6, b: at(9), text: 'kukur', english: 'dog' },
-  place: { a: at(5) + 1.1, b: at(5) + 3.5, text: '[0.21, -0.63, …]', english: 'Its list of numbers is its place on the map' },
-  biralo: { a: at(5) + 3.7, b: at(9), text: 'biralo', english: 'cat' },
-  momo: { a: at(5) + 4.1, b: at(9), text: 'momo', english: 'momo (dumplings)' },
-  gadi: { a: at(5) + 4.5, b: at(9), text: 'gadi', english: 'vehicle, car' },
-  close: { a: at(5) + 5.2, b: at(7), text: 'artha milne kura najik basxa', english: 'Things with similar meaning sit close together' },
-  near: { a: at(6) + 0.6, b: at(7), text: 'najik', english: 'Near' },
-  far: { a: at(6) + 3.2, b: at(7), text: 'tadha', english: 'Far' },
-  car: { a: at(7) + 0.6, b: at(9), text: 'car', english: 'car' },
-  cat: { a: at(7) + 0.9, b: at(9), text: 'cat', english: 'cat' },
-  spell: { a: at(7) + 2.4, b: at(8) + 1.2, text: 'spelling milxa, tesaile najik?', english: 'The spelling is alike, so are they close?' },
-  mean: { a: at(8) + 3.4, b: at(9), text: 'spelling haina, artha herxa', english: 'It looks at meaning, not spelling' },
-  apart: { a: at(8) + 4.6, b: at(9), text: 'tadha', english: 'Far' },
-  word2: { a: at(9) + 0.2, b: at(10) + 0.9, text: 'kukur', english: 'dog' },
-  blank: { a: at(9) + 0.5, b: at(10) + 0.9, text: '?  ?  ?  ?  ?', english: 'Numbers nobody has filled in' },
-  who: { a: at(9) + 0.8, b: at(10) + 0.9, text: 'yo number kasle rakhxa?', english: 'Who sets these numbers?' },
-  docs: { a: at(10) + 1.2, b: at(11), text: 'dherai text', english: 'A lot of text' },
-  model: { a: at(10) + 1.5, b: at(11), text: 'MODEL', english: 'Model' },
-  out: { a: at(10) + 2.4, b: at(11), text: 'embedding', english: 'Embeddings' },
-  self: { a: at(10) + 3.4, b: at(11), text: 'model le padhera afai sikxa', english: 'The model learns them itself by reading' },
-  query: { a: at(11) + 0.8, b: at(13), text: 'Q: bhok lagyo', english: 'Question: I am hungry' },
-  doc1: { a: at(11) + 0.4, b: at(13), text: 'momo pasal', english: 'a momo shop' },
-  doc2: { a: at(11) + 0.6, b: at(13), text: 'khaja ghar', english: 'a snack house' },
-  doc3: { a: at(11) + 0.8, b: at(13), text: 'gadi ko tel', english: 'fuel for a vehicle' },
-  doc4: { a: at(11) + 1.0, b: at(13), text: 'bike service', english: 'bike servicing' },
-  doc5: { a: at(11) + 1.2, b: at(13), text: 'cricket score', english: 'a cricket score' },
-  same: { a: at(12) + 0.6, b: at(12) + 4.4, text: 'question ko ni embedding, eutai model le', english: 'Embed the question too, with the same model' },
-  cos: { a: at(12) + 4.6, b: at(13), text: 'najik napne: cosine similarity', english: 'Closeness is measured with cosine similarity' },
-  find: { a: at(13) + 0.2, b: at(15), text: 'khoj: car', english: 'Search: car' },
-  kw: { a: at(13) + 0.5, b: at(15), text: 'KEYWORD', english: 'Keyword search' },
-  rows: { a: at(13) + 0.9, b: at(15), text: ROWS.join(' / '), english: 'the price of a car / fuel for a vehicle / cat food' },
-  em: { a: at(13) + 4.6, b: at(15), text: 'EMBEDDING', english: 'Embedding search' },
-  alike: { a: at(13) + 5.0, b: at(14) + 0.7, text: 'keyword search jastai?', english: 'The same as keyword search?' },
-  sense: { a: at(14) + 4.2, b: at(15), text: 'word namile ni artha le vetxa', english: 'It finds by meaning even when the words do not match' },
-  rag: { a: at(15) + 0.2, b: at(16), text: 'RAG', english: 'RAG: retrieval-augmented generation' },
-  ask: { a: at(15) + 0.5, b: at(16), text: 'question', english: 'Question' },
-  store: { a: at(15) + 1.5, b: at(16), text: 'vector database', english: 'Vector database' },
-  chunks: { a: at(15) + 3.6, b: at(16), text: 'najik ko chunk', english: 'The nearest chunks' },
-  llm: { a: at(15) + 5.2, b: at(16), text: 'LLM', english: 'LLM' },
-  flow: { a: at(15) + 6.4, b: at(16), text: 'najik ko chunk → LLM → jawaf', english: 'Nearest chunks → LLM → answer' },
-  find2: { a: at(16) + 0.3, b: DURATION, text: 'khoj: buddhiman', english: 'Search: intelligent' },
-  smart: { a: at(16) + 0.9, b: DURATION, text: 'buddhiman', english: 'intelligent' },
-  donkey: { a: at(16) + 1.4, b: DURATION, text: 'gadha', english: 'donkey' },
-  me: { a: at(16) + 2.6, b: DURATION, text: 'ma', english: 'me' },
-  hope: { a: at(16) + 4.4, b: at(17) + 0.5, text: 'mero naam aauxa?', english: 'Will my name come up?' },
-  near2: { a: at(17) + 1.7, b: DURATION, text: 'najik', english: 'Near' },
-  far2: { a: at(17) + 2.5, b: DURATION, text: 'tadha', english: 'Far' },
-  verdict: { a: at(17) + 3.0, b: DURATION, text: 'gadha ko najikai', english: 'Right next to the donkey' },
+  ask: { a: T0 + 0.4, b: at(3) + 0.4, text: 'vector embedding = ?', english: 'What is a vector embedding?' },
+  word: { a: T0 + 0.2, b: at(5), text: 'biralo', english: 'cat' },
+  emb: { a: at(3) + 0.6, b: at(5), text: 'EMBEDDING', english: 'Embedding' },
+  vec: { a: at(3) + 1.0, b: at(5), text: VEC.map(num).join('  ') + ' …', english: 'The numbers of the embedding' },
+  isVec: { a: at(4) + 0.2, b: at(5), text: 'number ko list = vector', english: 'A list of numbers = a vector' },
+  text: { a: at(5) + 0.1, b: M0, text: 'TEXT', english: 'Text' },
+  words: { a: at(5) + 0.2, b: M0, text: WORDS.join(', '), english: 'cat, tiger, momo' },
+  what: { a: at(5) + 0.6, b: at(5) + 2.6, text: '?', english: 'What does each one become?' },
+  roll: { a: at(5) + 0.6, b: M0, text: 'roll number?', english: 'A roll number?' },
+  rolls: { a: at(5) + 1.0, b: M0, text: ROLLS.join(', '), english: '17, 18, 19' },
+  notId: { a: at(6) + 0.5, b: M0, text: 'ID matra haina', english: 'It is not just an ID' },
+  bagh: { a: M0 + 0.4, b: at(10), text: 'bagh', english: 'tiger' },
+  place: { a: M0 + 0.9, b: M0 + 3.3, text: '[0.21, -0.63, …]', english: 'Its list of numbers is its place on the map' },
+  biralo: { a: M0 + 3.5, b: at(10), text: 'biralo', english: 'cat' },
+  momo: { a: M0 + 3.9, b: at(10), text: 'momo', english: 'momo (dumplings)' },
+  gadi: { a: M0 + 4.3, b: at(10), text: 'gadi', english: 'vehicle, car' },
+  close: { a: at(7) + 0.2, b: at(8), text: 'artha milne kura najik basxa', english: 'Things with similar meaning sit close together' },
+  near: { a: at(7) + 2.0, b: at(8), text: 'najik', english: 'Near' },
+  far: { a: at(7) + 3.4, b: at(8), text: 'tadha', english: 'Far' },
+  car: { a: at(8) + 0.6, b: at(10), text: 'car', english: 'car' },
+  cat: { a: at(8) + 0.9, b: at(10), text: 'cat', english: 'cat' },
+  spell: { a: at(8) + 2.4, b: at(9) + 1.2, text: 'spelling milxa, tesaile najik?', english: 'The spelling is alike, so are they close?' },
+  mean: { a: at(9) + 3.4, b: at(10), text: 'spelling haina, artha herxa', english: 'It looks at meaning, not spelling' },
+  apart: { a: at(9) + 4.6, b: at(10), text: 'tadha', english: 'Far' },
+  word2: { a: at(10) + 0.2, b: at(11) + 0.9, text: 'biralo', english: 'cat' },
+  blank: { a: at(10) + 0.5, b: at(11) + 0.9, text: '?  ?  ?  ?  ?', english: 'Numbers nobody has filled in' },
+  who: { a: at(10) + 0.8, b: at(11) + 0.9, text: 'yo number kasle rakhxa?', english: 'Who sets these numbers?' },
+  docs: { a: at(11) + 1.2, b: at(12), text: 'dherai text', english: 'A lot of text' },
+  model: { a: at(11) + 1.5, b: at(12), text: 'MODEL', english: 'Model' },
+  out: { a: at(11) + 2.4, b: at(12), text: 'embedding', english: 'Embeddings' },
+  self: { a: at(11) + 3.4, b: at(12), text: 'model le padhera afai sikxa', english: 'The model learns them itself by reading' },
+  query: { a: at(12) + 0.8, b: at(14), text: 'Q: bhok lagyo', english: 'Question: I am hungry' },
+  doc1: { a: at(12) + 0.4, b: at(14), text: 'momo pasal', english: 'a momo shop' },
+  doc2: { a: at(12) + 0.6, b: at(14), text: 'khaja ghar', english: 'a snack house' },
+  doc3: { a: at(12) + 0.8, b: at(14), text: 'gadi ko tel', english: 'fuel for a vehicle' },
+  doc4: { a: at(12) + 1.0, b: at(14), text: 'bike service', english: 'bike servicing' },
+  doc5: { a: at(12) + 1.2, b: at(14), text: 'cricket score', english: 'a cricket score' },
+  same: { a: at(13) + 0.6, b: at(13) + 4.4, text: 'question ko ni embedding, eutai model le', english: 'Embed the question too, with the same model' },
+  cos: { a: at(13) + 4.6, b: at(14), text: 'najik napne: cosine similarity', english: 'Closeness is measured with cosine similarity' },
+  find: { a: at(14) + 0.2, b: at(16), text: 'khoj: car', english: 'Search: car' },
+  kw: { a: at(14) + 0.5, b: at(16), text: 'KEYWORD', english: 'Keyword search' },
+  rows: { a: at(14) + 0.9, b: at(16), text: ROWS.join(' / '), english: 'the price of a car / fuel for a vehicle / cat food' },
+  em: { a: at(14) + 4.6, b: at(16), text: 'EMBEDDING', english: 'Embedding search' },
+  alike: { a: at(14) + 5.0, b: at(15) + 0.7, text: 'keyword search jastai?', english: 'The same as keyword search?' },
+  sense: { a: at(15) + 4.2, b: at(16), text: 'word namile ni artha le vetxa', english: 'It finds by meaning even when the words do not match' },
+  rag: { a: at(16) + 0.2, b: at(17), text: 'RAG', english: 'RAG: retrieval-augmented generation' },
+  ask: { a: at(16) + 0.5, b: at(17), text: 'question', english: 'Question' },
+  store: { a: at(16) + 1.5, b: at(17), text: 'vector database', english: 'Vector database' },
+  chunks: { a: at(16) + 3.6, b: at(17), text: 'najik ko chunk', english: 'The nearest chunks' },
+  llm: { a: at(16) + 5.2, b: at(17), text: 'LLM', english: 'LLM' },
+  flow: { a: at(16) + 6.4, b: at(17), text: 'najik ko chunk → LLM → jawaf', english: 'Nearest chunks → LLM → answer' },
+  find2: { a: at(17) + 0.3, b: DURATION, text: 'khoj: buddhiman', english: 'Search: intelligent' },
+  smart: { a: at(17) + 0.9, b: DURATION, text: 'buddhiman', english: 'intelligent' },
+  donkey: { a: at(17) + 1.4, b: DURATION, text: 'gadha', english: 'donkey' },
+  me: { a: at(17) + 2.6, b: DURATION, text: 'ma', english: 'me' },
+  hope: { a: at(17) + 4.4, b: at(18) + 0.5, text: 'mero naam aauxa?', english: 'Will my name come up?' },
+  near2: { a: at(18) + 1.7, b: DURATION, text: 'najik', english: 'Near' },
+  far2: { a: at(18) + 2.5, b: DURATION, text: 'tadha', english: 'Far' },
+  verdict: { a: at(18) + 3.0, b: DURATION, text: 'gadha ko najikai', english: 'Right next to the donkey' },
 };
 const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= DURATION ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
 const CAP_Y = 824;                             // the line under each diagram where its caption sits
@@ -292,7 +295,7 @@ function drawRoll(t) {
       ctx.restore();
     }
   });
-  const no = eob(prog(t, at(4) + 0.3, at(4) + 0.7));          // "Hoina!": it is not a roll number
+  const no = eob(prog(t, at(6) + 0.3, at(6) + 0.7));          // "Hoina!": it is not a roll number
   if (no > 0) cross(730, 570, 150 * no, NEG, Math.min(1, no), 16);
   write(LABELS.notId.text, 540, CAP_Y, NEG, shown(t, LABELS.notId), 40);
 }
@@ -302,42 +305,44 @@ function drawList(t) {
   chip(LABELS.word.text, 216, 520, POS, eob(prog(t, LABELS.word.a, LABELS.word.a + 0.4)), 44);
   arrow(312, 520, 376, 520, INK, 0.7, E(t, LABELS.word.a + 0.4, LABELS.word.a + 0.9));
   write(LABELS.emb.text, CELL.x + 2.5 * CELL.w + 2 * CELL.gap, 432, ACC, 0.9 * shown(t, LABELS.emb), 32);
+  write(LABELS.what.text, CELL.x + 2.5 * CELL.w + 2 * CELL.gap, 520, INK, 0.8 * shown(t, LABELS.ask) * (1 - prog(t, LABELS.vec.a - 0.3, LABELS.vec.a)), 64, 'center', HEAVY);
   cells(t, 520, 1, LABELS.vec.a, v => num(v), true);
+  write(LABELS.ask.text, 540, CAP_Y, INK, shown(t, LABELS.ask), 40);
   write(LABELS.isVec.text, 540, CAP_Y, ACC, shown(t, LABELS.isVec), 40);
 }
 
 /* Where the words sit on the map. The unnamed points are their neighbours. */
-const AT = { kukur: [0.17, 0.70], biralo: [0.30, 0.56], momo: [0.82, 0.24], gadi: [0.74, 0.88] };
+const AT = { bagh: [0.17, 0.70], biralo: [0.30, 0.56], momo: [0.82, 0.24], gadi: [0.74, 0.88] };
 const MORE = [[0.10, 0.52, POS], [0.24, 0.86, POS], [0.68, 0.14, NEG], [0.93, 0.34, NEG], [0.90, 0.93, LIT], [0.60, 0.94, LIT]];
 const CAR = { from: [0.44, 0.46], to: [0.86, 0.76] }, CAT = { from: [0.57, 0.46], to: [0.42, 0.62] };
 function drawMap(t) {
-  const b = MAP, K = on(b, AT.kukur), B = on(b, AT.biralo), M = on(b, AT.momo), G = on(b, AT.gadi);
+  const b = MAP, K = on(b, AT.bagh), B = on(b, AT.biralo), M = on(b, AT.momo), G = on(b, AT.gadi);
   sheet(b, 1);
-  MORE.forEach(([u, v, color], i) => { const p = on(b, [u, v]); point(p[0], p[1], color, 0.45 * prog(t, at(5) + 4.2 + i * 0.12, at(5) + 4.6 + i * 0.12), 8); });
+  MORE.forEach(([u, v, color], i) => { const p = on(b, [u, v]); point(p[0], p[1], color, 0.45 * prog(t, M0 + 4.0 + i * 0.12, M0 + 4.4 + i * 0.12), 8); });
   // which pairs are near and which are far
   link(K, B, POS, shown(t, LABELS.near), false, E(t, LABELS.near.a - 0.2, LABELS.near.a + 0.5));
   write(LABELS.near.text, 346, 474, POS, shown(t, LABELS.near), 30, 'left');
   link(K, M, NEG, 0.9 * shown(t, LABELS.far), true, E(t, LABELS.far.a - 0.2, LABELS.far.a + 0.9));
   write(LABELS.far.text, (K[0] + M[0]) / 2 + 70, (K[1] + M[1]) / 2 - 30, NEG, shown(t, LABELS.far), 30);
   // the four named words
-  const drop = eob(prog(t, LABELS.kukur.a, LABELS.kukur.a + 0.5));
+  const drop = eob(prog(t, LABELS.bagh.a, LABELS.bagh.a + 0.5));
   point(K[0], K[1] - 90 * (1 - Math.min(1, drop)), POS, drop);
-  tag(LABELS.kukur.text, K[0], K[1], 'l', INK, shown(t, LABELS.kukur));
+  tag(LABELS.bagh.text, K[0], K[1], 'l', INK, shown(t, LABELS.bagh));
   tag(LABELS.place.text, K[0], K[1], 'r', ACC, shown(t, LABELS.place), 28);
   point(B[0], B[1], POS, eob(prog(t, LABELS.biralo.a, LABELS.biralo.a + 0.4))); tag(LABELS.biralo.text, B[0], B[1], 'd', INK, shown(t, LABELS.biralo));
   point(M[0], M[1], NEG, eob(prog(t, LABELS.momo.a, LABELS.momo.a + 0.4))); tag(LABELS.momo.text, M[0], M[1], 'r', INK, shown(t, LABELS.momo));
   point(G[0], G[1], LIT, eob(prog(t, LABELS.gadi.a, LABELS.gadi.a + 0.4))); tag(LABELS.gadi.text, G[0], G[1], 'l', INK, shown(t, LABELS.gadi));
   // car and cat: spelled alike, so first drawn side by side; then each goes to where its meaning is
-  const go = E(t, at(8) + 1.4, at(8) + 3.2), c = on(b, [lerp(CAR.from[0], CAR.to[0], go), lerp(CAR.from[1], CAR.to[1], go)]);
+  const go = E(t, at(9) + 1.4, at(9) + 3.2), c = on(b, [lerp(CAR.from[0], CAR.to[0], go), lerp(CAR.from[1], CAR.to[1], go)]);
   const k = on(b, [lerp(CAT.from[0], CAT.to[0], go), lerp(CAT.from[1], CAT.to[1], go)]);
-  const pair = shown(t, LABELS.car) * (1 - prog(t, at(8) + 1.2, at(8) + 1.6));
+  const pair = shown(t, LABELS.car) * (1 - prog(t, at(9) + 1.2, at(9) + 1.6));
   link(c, k, ACC, 0.9 * pair);
-  const no = eob(prog(t, at(8) + 0.3, at(8) + 0.7)) * (1 - prog(t, at(8) + 1.2, at(8) + 1.6));     // "Hoina!"
+  const no = eob(prog(t, at(9) + 0.3, at(9) + 0.7)) * (1 - prog(t, at(9) + 1.2, at(9) + 1.6));     // "Hoina!"
   if (no > 0) cross((c[0] + k[0]) / 2, c[1], 22 * no, NEG, Math.min(1, no), 8);
   const far = shown(t, LABELS.apart);
   link(k, c, NEG, 0.9 * far, true, E(t, LABELS.apart.a - 0.3, LABELS.apart.a + 0.7));
   write(LABELS.apart.text, (c[0] + k[0]) / 2 - 40, (c[1] + k[1]) / 2 - 38, NEG, far, 30);
-  link(k, B, POS, prog(t, at(8) + 3.2, at(8) + 3.6)); link(c, G, POS, prog(t, at(8) + 3.2, at(8) + 3.6));
+  link(k, B, POS, prog(t, at(9) + 3.2, at(9) + 3.6)); link(c, G, POS, prog(t, at(9) + 3.2, at(9) + 3.6));
   point(c[0], c[1], ACC, eob(prog(t, LABELS.car.a, LABELS.car.a + 0.4))); tag(LABELS.car.text, c[0], c[1], go < 0.5 ? 'u' : 'r', INK, shown(t, LABELS.car));
   point(k[0], k[1], ACC, eob(prog(t, LABELS.cat.a, LABELS.cat.a + 0.4))); tag(LABELS.cat.text, k[0], k[1], go < 0.5 ? 'u' : 'd', INK, shown(t, LABELS.cat));
   write(LABELS.close.text, 540, CAP_Y, ACC, shown(t, LABELS.close), 38);
@@ -363,7 +368,7 @@ function drawLearn(t) {
   }
   write(LABELS.who.text, 540, CAP_Y, INK, shown(t, LABELS.who), 40);
   // then the answer: a lot of text goes into a model, and the places come out by themselves
-  const a = shown(t, { a: at(10) + 1.0, b: SCENES.learn[1] });
+  const a = shown(t, { a: at(11) + 1.0, b: SCENES.learn[1] });
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha *= a;
   for (let i = 2; i >= 0; i--) {               // three pages of text
@@ -378,8 +383,8 @@ function drawLearn(t) {
   const busy = 0.5 + 0.5 * Math.sin(t * 5);
   ctx.beginPath(); ctx.roundRect(410, 460, 250, 180, 26); ctx.fillStyle = rgba(PANEL, 0.92); ctx.fill(); glowStroke(rgba(ACC, 0.75 + 0.25 * busy), 4, 14 + 12 * busy);
   write(LABELS.model.text, 535, 552, ACC, shown(t, LABELS.model), 50, 'center', HEAVY);
-  arrow(672, 550, 726, 550, INK, 0.7, E(t, at(10) + 2.0, at(10) + 2.5));
-  const box = { x: 742, y: 428, w: 240, h: 240 }, k = E(t, at(10) + 2.6, at(10) + 6.4), seen = prog(t, at(10) + 2.2, at(10) + 2.6);
+  arrow(672, 550, 726, 550, INK, 0.7, E(t, at(11) + 2.0, at(11) + 2.5));
+  const box = { x: 742, y: 428, w: 240, h: 240 }, k = E(t, at(11) + 2.6, at(11) + 6.4), seen = prog(t, at(11) + 2.2, at(11) + 2.6);
   ctx.save(); ctx.globalAlpha *= seen;
   ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 20); ctx.fillStyle = rgba(PANEL, 0.7); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(INK, 0.45); ctx.stroke();
   LEARNT.forEach(p => { const q = on(box, [lerp(p.from[0], p.to[0], k), lerp(p.from[1], p.to[1], k)]); point(q[0], q[1], KINDS[p.kind], 1, 9); });
@@ -394,13 +399,13 @@ function drawLearn(t) {
 const DOCS = [[LABELS.doc1, [0.72, 0.26], 'd', NEG], [LABELS.doc2, [0.88, 0.70], 'u', NEG], [LABELS.doc3, [0.14, 0.78], 'r', LIT], [LABELS.doc4, [0.22, 0.42], 'r', LIT], [LABELS.doc5, [0.10, 0.14], 'r', POS]];
 const ASKED = [0.74, 0.50];
 function drawSearch(t) {
-  const b = LOW, q = on(b, ASKED), fly = E(t, at(12) + 1.0, at(12) + 2.2), found = prog(t, at(12) + 3.4, at(12) + 3.9);
+  const b = LOW, q = on(b, ASKED), fly = E(t, at(13) + 1.0, at(13) + 2.2), found = prog(t, at(13) + 3.4, at(13) + 3.9);
   sheet(b, 1);
-  const ring = E(t, at(12) + 2.6, at(12) + 3.6);
+  const ring = E(t, at(13) + 2.6, at(13) + 3.6);
   if (ring > 0) { ctx.beginPath(); ctx.arc(q[0], q[1], 152 * ring, 0, TAU); ctx.fillStyle = rgba(ACC, 0.08 * ring); ctx.fill(); ctx.setLineDash([10, 9]); ctx.lineWidth = 3; ctx.strokeStyle = rgba(ACC, 0.8 * ring); ctx.stroke(); ctx.setLineDash([]); }
   DOCS.forEach(([l, p, side, color], i) => {
     const d = on(b, p), a = shown(t, l), hit = i < 2;
-    if (hit) link(q, d, ACC, found, false, E(t, at(12) + 3.4 + i * 0.3, at(12) + 3.9 + i * 0.3));
+    if (hit) link(q, d, ACC, found, false, E(t, at(13) + 3.4 + i * 0.3, at(13) + 3.9 + i * 0.3));
     point(d[0], d[1], color, eob(prog(t, l.a, l.a + 0.4)) * (hit ? 1 : lerp(1, 0.35, found)), 11);
     card(l.text, d[0], d[1], side, hit && found > 0 ? ACC : INK, a * (hit ? 1 : lerp(1, 0.35, found)), 28);
   });
@@ -417,8 +422,8 @@ function drawSearch(t) {
 function drawKeyword(t) {
   chip(LABELS.find.text, 540, 384, ACC, eob(prog(t, LABELS.find.a, LABELS.find.a + 0.4)), 38);
   const sides = [
-    { l: LABELS.kw, x: 100, color: LIT, marks: [1, 0, 0], when: i => at(13) + 2.2 + i * 0.7 },
-    { l: LABELS.em, x: 560, color: ACC, marks: [1, 1, 0], when: i => at(14) + 1.4 + i * 1.5 },
+    { l: LABELS.kw, x: 100, color: LIT, marks: [1, 0, 0], when: i => at(14) + 2.2 + i * 0.7 },
+    { l: LABELS.em, x: 560, color: ACC, marks: [1, 1, 0], when: i => at(15) + 1.4 + i * 1.5 },
   ];
   sides.forEach(({ l, x, color, marks, when }) => {
     const a = shown(t, l);
@@ -438,7 +443,7 @@ function drawKeyword(t) {
 }
 
 function drawRag(t) {
-  const s = at(15), y = 560;
+  const s = at(16), y = 560;
   chip(LABELS.rag.text, 540, 384, ACC, eob(prog(t, LABELS.rag.a, LABELS.rag.a + 0.4)), 40);
   chip(LABELS.ask.text, 170, y, ACC, eob(prog(t, LABELS.ask.a, LABELS.ask.a + 0.4)), 30);
   arrow(262, y, 340, y, INK, 0.7, E(t, s + 1.0, s + 1.5));
@@ -484,10 +489,10 @@ function drawJoke(t) {
   const b = LOW, S = on(b, SMART), D = on(b, DONKEY);
   chip(LABELS.find2.text, 540, 384, ACC, eob(prog(t, LABELS.find2.a, LABELS.find2.a + 0.4)), 38);
   sheet(b, 1);
-  [[0.92, 0.40], [0.62, 0.92], [0.07, 0.48], [0.50, 0.10], [0.44, 0.84]].forEach(([u, v], i) => { const p = on(b, [u, v]); point(p[0], p[1], INK, 0.3 * prog(t, at(16) + 0.6 + i * 0.1, at(16) + 1.0 + i * 0.1), 7); });
+  [[0.92, 0.40], [0.62, 0.92], [0.07, 0.48], [0.50, 0.10], [0.44, 0.84]].forEach(([u, v], i) => { const p = on(b, [u, v]); point(p[0], p[1], INK, 0.3 * prog(t, at(17) + 0.6 + i * 0.1, at(17) + 1.0 + i * 0.1), 7); });
   const pulse = 0.5 + 0.5 * Math.sin(t * 4), look = shown(t, LABELS.smart);
   if (look > 0) { ctx.beginPath(); ctx.arc(S[0], S[1], 40 + 5 * pulse, 0, TAU); ctx.setLineDash([10, 9]); ctx.lineWidth = 3; ctx.strokeStyle = rgba(ACC, 0.7 * look); ctx.stroke(); ctx.setLineDash([]); }
-  const drift = E(t, at(16) + 3.0, at(17)), fall = eob(prog(t, at(17) + 0.6, at(17) + 1.4));
+  const drift = E(t, at(17) + 3.0, at(18)), fall = eob(prog(t, at(18) + 0.6, at(18) + 1.4));
   const hoped = [lerp(HOPING[0][0], HOPING[1][0], drift), lerp(HOPING[0][1], HOPING[1][1], drift)];
   const me = on(b, [lerp(hoped[0], LANDED[0], fall), lerp(hoped[1], LANDED[1], fall)]);
   link(me, D, NEG, shown(t, LABELS.near2), false, E(t, LABELS.near2.a - 0.3, LABELS.near2.a + 0.3));

@@ -167,7 +167,7 @@ def ask(system, payload, temperature, field, wrong, wrong_together=None):
 
 
 def gaali_of(text):
-    """The prompt's swear words a caption has, in order, with "randi ko xora" as one and not as three."""
+    """The prompt's swear words a caption has, in order, with "randi ko ban" as one and not as three."""
     words, i, found = re.findall(r'[a-z]+', text.lower()), 0, []
     while i < len(words):
         hit = next((g for g in GAALI if tuple(words[i:i + len(g)]) == g), None)
@@ -180,7 +180,7 @@ def gaali_in(text):
 
 
 def gaali_run(text):
-    """The most gaali said one straight after another, with no other word between them ("randi ko xora muji bandar" is 3)."""
+    """The most gaali said one straight after another, with no other word between them ("muji randi ko ban sala" is 3)."""
     words, i, run, most = re.findall(r'[a-z]+', text.lower()), 0, 0, 0
     while i < len(words):
         hit = next((g for g in GAALI if tuple(words[i:i + len(g)]) == g), None)
@@ -214,9 +214,10 @@ def worn_out(lines, got):
     Left alone, the model opens every line the same way, hangs the same insult on each and tells one comeback
     story twice. So a pair of words that the line's own text does not have may come back in a quarter of the
     lines and no more, and so may a gaali that is not in the line's own hand. Two words of one gaali are not
-    such a pair: "kukur ko xora" and "randi ko xora" are different names. And no comeback, which is a line's
-    opening sentence, may share two runs of three words, gaali aside, with a comeback before it."""
-    limit, seen, told, bad = max(2, len(lines) // 4), {}, {}, {}
+    such a pair: "lado ko tuppo" and "randi ko ban" are different gaali. And no comeback, which is a line's
+    opening sentence, may share two runs of three words, gaali aside, with a comeback before it. Each "teri aama ko"
+    swears by a word that no line before it has sworn by."""
+    limit, seen, told, cursed, bad = max(2, len(lines) // 4), {}, {}, {}, {}
     favoured = max(limit, round(len(lines) * SETTINGS.get('favourites', {}).get('share', 0)))     # the favourites may come back more often
     for l in lines:
         if l.get('fixed'):
@@ -229,7 +230,11 @@ def worn_out(lines, got):
         again = sorted(t for t in story if t in told and sum(told.get(u) == told[t] for u in story) > 1)   # one shared run is the way a comeback ends, not its story
         spent = sorted(g for g in names - set(l.get('pick', [])) if seen.get(g, 0) >= (favoured if g in FAVOURITES else limit))
         over = sorted(p for p in pairs if seen.get(p, 0) >= limit)
-        if again:
+        sworn = re.findall(r'teri aama ko ([a-z]+)', ' '.join(words))         # "teri aama ko RNN": what each one swears by is new every time
+        twice = next((w for w in sworn if w in cursed), None)
+        if twice:
+            bad[l['n']] = f'"teri aama ko {twice}" was the curse of line {cursed[twice]}: swear by another word here, the one this line is about'
+        elif again:
             bad[l['n']] = f'"{" ".join(again[0])}": this comeback tells the story that line {told[again[0]]} told. Make up a different story here'
         elif spent:
             bad[l['n']] = f'"{spent[0]}" is in {seen[spent[0]]} lines before this one already: use other gaali here'
@@ -239,6 +244,8 @@ def worn_out(lines, got):
             seen[p] = seen.get(p, 0) + 1
         for t in story:
             told.setdefault(t, l['n'])
+        for w in sworn:
+            cursed.setdefault(w, l['n'])
     return bad
 
 
@@ -253,6 +260,11 @@ def caption_problem(line, text):
         return f'too tame, {words} words: use at least {line["min_words"]}, the added ones being gaali, roast or comeback'
     if words > line['max_words'] + 1:
         return f'too long, {words} words: {line["max_words"]} at most, with nothing the line says left out'
+    banned = next((b for b in SETTINGS.get('banned', []) if re.search(rf'\b{b}', text, re.I) and not re.search(rf'\b{b}', line['text'], re.I)), None)
+    if banned:
+        return f'"{banned}" is never said, in any form: use another gaali'
+    if '!' not in text:
+        return 'too calm: they are angry the whole time, so every line shouts at least once with a "!"'
     if GAALI and gaali_in(text) < SETTINGS.get('min_gaali', 0):
         return f'too tame, {gaali_in(text)} gaali: every line has at least {SETTINGS["min_gaali"]}, each with a reason from what is going on'
     if gaali_run(text) >= 3:
@@ -312,8 +324,8 @@ class NoCredit(Exception):
 
 PROVIDERS = {'gemini': 'Gemini', 'elevenlabs': 'ElevenLabs', 'fish': 'Fish Audio'}
 # Gemini 3.8 reads square brackets as speaker names: a mood cue becomes a sound in angle brackets and a style for the whole line.
-GEMINI_CUES = {'laughing': ('<laugh>', 'laughing, mocking'), 'angry': ('', 'angry, shouting'), 'excited': ('', 'excited, fast'),
-               'shouting': ('', 'shouting loudly'), 'whispering': ('', 'whispered'), 'sighing': ('<sigh>', 'fed up')}
+GEMINI_CUES = {'laughing': ('<laugh>', 'mocking, angry laugh'), 'angry': ('', 'angry, shouting'), 'shouting': ('', 'shouting loudly, furious'),
+               'sighing': ('<sigh>', 'fed up, angry')}
 ELEVEN_TAGS = {'laughing': 'laughs', 'shouting': 'shouts', 'whispering': 'whispers', 'sighing': 'sighs'}   # ElevenLabs' words for the mood cues
 
 
