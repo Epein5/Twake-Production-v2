@@ -10,7 +10,8 @@
 What it does:
   0. Downloads the published MP4 and its subtitle lines from Supabase.
   1. Has the language model rewrite every line (prompt.md sets the tone) as a caption for the
-     screen, then asks it to spell those captions in Devanagari for the voice to read.
+     screen, then asks it to spell those captions in Devanagari for the voice to read. Lines
+     written by hand and stored with write_lines.py are used instead, when they fit the script.
   2. Has ElevenLabs, or failing that Fish Audio, say each line in its character's voice
      (settings.json). One speech model voices the whole video, so a character sounds the same
      from line to line.
@@ -121,6 +122,56 @@ def supabase(method, path, body=None, headers=None, raw=False):
 
 
 # ---------------------------------------------------------------- 1. rewrite
+def script(name, rows):
+    """The video's subtitle lines, each with what the rewrite is asked for it ('ask'): who it is said to, its word limits and its marks."""
+    lines = []
+    for n, row in enumerate(rows, start=1):
+        words = len(row['text'].split())
+        others = [l['speaker'] for l in lines if l['speaker'] != row['data']['speaker']]       # he is talking to whoever spoke last
+        lines.append({'n': n, 'start': float(row['start_seconds']), 'end': float(row['end_seconds']), 'speaker': row['data']['speaker'],
+                      'text': row['text'], 'english': row['data'].get('english', ''),
+                      'fixed': bool(row['data'].get('fixed')), 'say': row['data'].get('say'),
+                      'ask': {'n': n, 'speaker': row['data']['speaker'], **({'to': others[-1]} if others else {}),
+                              **({'fixed': True} if row['data'].get('fixed') else {}),
+                              **({'comeback': True} if row['data']['speaker'] in SETTINGS.get('comebacks', {}).get('who', [])
+                                 and any(l['speaker'] == row['data']['speaker'] for l in lines) else {}),
+                              'text': row['text'], 'english': row['data'].get('english', ''),
+                              'min_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
+        if lines[-1]['ask'].get('comeback'):                   # a comeback is a sentence of its own, so the line may grow by that much more
+            lines[-1]['ask'].update({k: lines[-1]['ask'][k] + SETTINGS['comebacks']['words'] for k in ('min_words', 'max_words')})
+    deal(name, [l['ask'] for l in lines])
+    return lines
+
+
+def written(video, lines):
+    """Lines written by hand for this video, kept in public.written_lines: ({n: {caption, say}}, author), or (None, None).
+
+    They are used only when every line but the fixed ones has one, written for the line the video says now: a row whose
+    original is another line was written before the script changed."""
+    try:
+        rows = supabase('GET', f"/rest/v1/written_lines?video_id=eq.{video['id']}&style=eq.{SETTINGS['suffix']}&select=n,original,caption,say,author")
+    except SystemExit as err:                      # no such table yet: the migration has not been applied
+        print(f'  no written lines to look at ({str(err)[:80]})')
+        return None, None
+    if not rows:
+        return None, None
+    got = {r['n']: r for r in rows}
+    stale = [l['n'] for l in lines if not l['fixed'] and (l['n'] not in got or got[l['n']]['original'] != l['text'])]
+    if stale:
+        print(f"  the written lines do not fit the script now (lines {', '.join(map(str, stale))}): the language model writes them instead")
+        return None, None
+    return ({l['n']: {'caption': l['text'], 'say': clean_say(l['say'] or l['text'])} if l['fixed'] else
+             {'caption': ' '.join(got[l['n']]['caption'].split()), 'say': clean_say(got[l['n']]['say'])} for l in lines},
+            sorted({got[l['n']]['author'] for l in lines if not l['fixed']})[0])
+
+
+def problems(lines, new):
+    """What breaks a rule of the rewrite in finished lines: {n: why}."""
+    asks, captions = [l['ask'] for l in lines], {n: v['caption'] for n, v in new.items()}
+    bad = {a['n']: why for a in asks if (why := caption_problem(a, captions[a['n']]) or say_problem(a, new[a['n']]['say']))}
+    return {**worn_out(asks, captions), **bad}
+
+
 def clean_say(say):
     """The words for the voice, with at most one mood cue, at the start, and only one the settings allow."""
     cue = re.match(r'\s*\[([^\]]*)\]', say)
@@ -680,7 +731,7 @@ def build(video, pieces, spoken, total, fps, work, out):
 
 
 # -------------------------------------------------------------------- 6. save
-def save(name, video, lines, new, shown, model, out, loudness, total):
+def save(name, video, lines, new, shown, model, out, loudness, total, writer):
     size = out.stat().st_size
     if size > LIMIT:
         raise SystemExit(f'{out.name} is {size / 1e6:.0f} MB; the bucket takes at most 50 MiB')
@@ -701,7 +752,7 @@ def save(name, video, lines, new, shown, model, out, loudness, total):
                  'seconds': line.get('seconds'), 'source_start': line['start'], 'source_end': line['end'], 'shown': shown[line['n']]},
     } for k, line in enumerate(lines)])
     supabase('POST', '/rest/v1/voiceovers?on_conflict=source_video_id,style', {
-        'video_id': row['id'], 'source_video_id': video['id'], 'style': SETTINGS['suffix'], 'llm_model': SETTINGS['llm_model'],
+        'video_id': row['id'], 'source_video_id': video['id'], 'style': SETTINGS['suffix'], 'llm_model': writer,
         'tts_model': model, 'voices': {l['speaker']: l['voice'].get('voice') for l in lines if l.get('voice')},
         'loudness_lufs': loudness, 'line_count': len(lines), 'updated_at': now,
     }, {'Prefer': 'resolution=merge-duplicates'})
@@ -728,22 +779,7 @@ def main():
         raise SystemExit(f'{name} has no subtitle lines stored')
     (work / 'source.mp4').write_bytes(supabase('GET', f"/storage/v1/object/authenticated/videos/{video['storage_path']}", raw=True))
     duration, fps = float(video['duration_seconds']), int(round(float(video['fps'])))
-    lines = []
-    for n, row in enumerate(rows, start=1):
-        words = len(row['text'].split())
-        others = [l['speaker'] for l in lines if l['speaker'] != row['data']['speaker']]       # he is talking to whoever spoke last
-        lines.append({'n': n, 'start': float(row['start_seconds']), 'end': float(row['end_seconds']), 'speaker': row['data']['speaker'],
-                      'text': row['text'], 'english': row['data'].get('english', ''),
-                      'fixed': bool(row['data'].get('fixed')), 'say': row['data'].get('say'),
-                      'ask': {'n': n, 'speaker': row['data']['speaker'], **({'to': others[-1]} if others else {}),
-                              **({'fixed': True} if row['data'].get('fixed') else {}),
-                              **({'comeback': True} if row['data']['speaker'] in SETTINGS.get('comebacks', {}).get('who', [])
-                                 and any(l['speaker'] == row['data']['speaker'] for l in lines) else {}),
-                              'text': row['text'], 'english': row['data'].get('english', ''),
-                              'min_words': words + SETTINGS['extra_words'][0], 'max_words': words + SETTINGS['extra_words'][1]}})
-        if lines[-1]['ask'].get('comeback'):                   # a comeback is a sentence of its own, so the line may grow by that much more
-            lines[-1]['ask'].update({k: lines[-1]['ask'][k] + SETTINGS['comebacks']['words'] for k in ('min_words', 'max_words')})
-    deal(name, [l['ask'] for l in lines])
+    lines = script(name, rows)
     unknown = sorted({l['speaker'] for l in lines} - set(SETTINGS['voices']))
     if unknown:
         raise SystemExit(f'settings.json has no voice for {unknown}')
@@ -751,9 +787,16 @@ def main():
     # A fixed line, such as the opening catchphrase, is never rewritten. The model still sees it, so the talk reads as one.
     kept = work / 'lines.json'
     mark = hashlib.sha256(json.dumps([PROMPT, FORMAT, SPOKEN, SETTINGS['llm_model'], [l['ask'] for l in lines]], ensure_ascii=False).encode()).hexdigest()
-    if kept.exists() and not fresh and json.loads(kept.read_text()).get('mark') == mark:
-        new = {int(k): v for k, v in json.loads(kept.read_text())['lines'].items()}
+    new, writer = written(video, lines)
+    if new:
+        weak = problems(lines, new)
+        if weak:
+            print(f"  {len(weak)} written lines break a rule of the rewrite (lines {', '.join(map(str, sorted(weak)))})")
+        writer = f'{writer}, by hand'
+    elif kept.exists() and not fresh and json.loads(kept.read_text()).get('mark') == mark:
+        new, writer = {int(k): v for k, v in json.loads(kept.read_text())['lines'].items()}, SETTINGS['llm_model']
     else:
+        writer = SETTINGS['llm_model']
         new, weak = rewrite([l['ask'] for l in lines], {'title': video['title'], 'topic': video['topic']})
         if weak:
             print(f"  {len(weak)} lines still break a rule of the rewrite after four corrections (lines {', '.join(map(str, sorted(weak)))})")
@@ -761,7 +804,7 @@ def main():
             if l['fixed'] and l['say']:
                 new[l['n']]['say'] = clean_say(l['say'])
         kept.write_text(json.dumps({'mark': mark, 'lines': new}, ensure_ascii=False, indent=1))
-    print(f'{name}: {len(lines)} lines rewritten by {SETTINGS["llm_model"]}')
+    print(f'{name}: {len(lines)} lines written by {writer}')
     if '--verbose' in flags:
         for line in lines:
             print(f"  {line['n']}. {line['speaker']}: {new[line['n']]['caption']}  |  {new[line['n']]['say']}")
@@ -785,7 +828,7 @@ def main():
     loudness = build(video, pieces, spoken, total, fps, work, out)
     print(f'wrote {out.relative_to(HERE.parent)}: {total:.1f} s (was {duration:.1f} s), {out.stat().st_size / 1e6:.1f} MB' + ('' if spoken else ', captions only'))
     if '--save' in flags:
-        print(f'saved as video {save(name, video, lines, new, shown, model, out, loudness, total)}')
+        print(f'saved as video {save(name, video, lines, new, shown, model, out, loudness, total, writer)}')
 
 
 if __name__ == '__main__':
