@@ -13,7 +13,7 @@
   "extra_words": [4, 14],
   "min_gaali": 2,
   "favourites": {"gaali": ["machikne", "randi ko ban", "muji", "khate", "teri aama ko"], "share": 0.7},
-  "banned": ["randi ko xora", "randi ko chora", "randi ko chhora", "kukur", "bandar", "badar", "harami", "gadha", "gobar ganesh"],
+  "banned": ["randi ko xora", "randi ko chora", "randi ko chhora", "kukur", "bandar", "badar", "harami", "gadha", "gobar ganesh", "sungur", "bajiya"],
   "comebacks": {"who": ["Bahun"], "words": 10,
                 "signature": {"Bahun": "Tesko bau ko saraddha ma ta jay jay garthyo, aaile malai muji bhanxa randi ko ban le."}},
   "jokes": {"every": 4, "kinds": ["mom", "dad"], "words": 8, "curse_words": 3},
