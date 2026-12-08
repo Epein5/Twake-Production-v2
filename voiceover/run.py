@@ -242,6 +242,7 @@ def worn_out(lines, got):
         twice = next((w for w in sworn if w in cursed), None)
         if twice:
             bad[l['n']] = f'"teri aama ko {twice}" was the curse of line {cursed[twice]}: swear by another word here, the one this line is about'
+            bad.setdefault(cursed[twice], f'"teri aama ko {twice}" is the curse of line {l["n"]} too: swear by another word here, the one this line is about')   # whichever of the two was just written goes back
         elif again:
             bad[l['n']] = f'"{" ".join(again[0])}": this comeback tells the story that line {told[again[0]]} told. Make up a different story here'
         elif spent:
