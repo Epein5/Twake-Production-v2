@@ -13,35 +13,37 @@
   "extra_words": [4, 14],
   "min_gaali": 2,
   "favourites": {"gaali": ["machikne", "randi ko ban", "muji", "khate", "teri aama ko"], "share": 0.7},
-  "banned": ["randi ko xora", "randi ko chora", "randi ko chhora", "kukur", "bandar", "badar"],
-  "comebacks": {"who": ["Bahun"], "words": 10},
+  "banned": ["randi ko xora", "randi ko chora", "randi ko chhora", "kukur", "bandar", "badar", "harami", "gadha", "gobar ganesh"],
+  "comebacks": {"who": ["Bahun"], "words": 10,
+                "signature": {"Bahun": "Tesko bau ko saraddha ma ta jay jay garthyo, aaile malai muji bhanxa randi ko ban le."}},
   "jokes": {"every": 4, "kinds": ["mom", "dad"], "words": 8, "curse_words": 3},
   "mood_cues": ["angry", "shouting", "laughing", "sighing"],
-  "stretch": {"fastest": 0.8, "warn": 1.6},
+  "stretch": {"fastest": 0.7, "warn": 1.6},
+  "max_pause": 0.25,
   "music_under_voice": 0.6,
   "loudness_lufs": -14,
   "voices": {
     "Muji": {
       "spoken": "मुजी",
-      "gemini": { "id": "Puck", "name": "Puck", "style": "angry, impatient", "speed": 1.1, "opening": "assets/voice/opening-muji-gemini.wav" },
+      "gemini": { "id": "Puck", "name": "Puck", "style": "angry, impatient, fast", "speed": 1.1, "opening": "assets/voice/opening-muji-gemini.wav" },
       "elevenlabs": { "id": "TX3LPaxmHKxFdv7VOQHJ", "name": "Liam", "speed": 1.1 },
       "fish": {"id": "b1bd8f9991ce49cf803868292d6e3a09", "name": "युवा नेपाली वक्ता", "speed": 1.12}
     },
     "Sere": {
       "spoken": "सेरे",
-      "gemini": { "id": "Fenrir", "name": "Fenrir", "style": "furious, shouting", "speed": 1.1 },
+      "gemini": { "id": "Fenrir", "name": "Fenrir", "style": "furious, shouting, fast", "speed": 1.1 },
       "elevenlabs": { "id": "IKne3meq5aSn9XLyUdCD", "name": "Charlie", "speed": 1.1 },
       "fish": {"id": "dd6098ad65944943b204da2bb33e8499", "name": "सुमन Suman", "speed": 1.12}
     },
     "Sarki": {
       "spoken": "सार्की",
-      "gemini": { "id": "Iapetus", "name": "Iapetus", "style": "angry, fed up", "speed": 1.1 },
+      "gemini": { "id": "Iapetus", "name": "Iapetus", "style": "angry, fed up, fast", "speed": 1.1 },
       "elevenlabs": { "id": "bIHbv24MWmeRgasZH58o", "name": "Will", "speed": 1.1 },
       "fish": {"id": "ac2afafc6537460dbe68917050f6dee9", "name": "kishan", "speed": 1.12}
     },
     "Bahun": {
       "spoken": "बाहुन",
-      "gemini": { "id": "ne-np-podcaster-2", "name": "Podcaster 2, Nepali", "style": "angry, defensive", "speed": 1.1 },
+      "gemini": { "id": "ne-np-podcaster-2", "name": "Podcaster 2, Nepali", "style": "angry, defensive, fast", "speed": 1.1 },
       "elevenlabs": { "id": "JBFqnCBsd6RMkjVDRZzb", "name": "George", "speed": 1.1 },
       "fish": {"id": "f86018b815414794b07efbe52a9134b1", "name": "गम्भीर पुरुष", "speed": 1.12}
     }

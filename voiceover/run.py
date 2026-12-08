@@ -60,6 +60,8 @@ You will be given a JSON object. "video" says what the video is about. "lines" h
 - "pick" is a hand of names this line may call the friend, if one fits what is going on: every line gets a different hand, so the swearing changes from line to line.
 - A line marked "fixed" is a catchphrase: return it exactly as it is.
 - A line marked "comeback" opens with a comeback, a sentence of its own about the friend, then says its own line whole. No other line has one.
+- A line marked "signature" has, as its comeback, the speaker's own line from the cartoon given there: word for word, then its own line whole.
+- Every line says the name of the friend in "to".
 - A line marked "joke" also tells a your-mom ("mom") or your-dad ("dad") joke about the friend, built from the topic.
 - A line marked "curse" also has "teri aama ko" with its own tech word ("Teri aama ko RNN!").
 - A line that comes with "last_try" and "problem" was written before and broke a rule: write it again so that the problem is gone.
@@ -72,7 +74,7 @@ SPOKEN = '''You prepare lines of Roman Nepali for a Nepali voice to read aloud. 
 - "say" may start with one mood cue in square brackets, in English, where one fits how the speaker says the line: {', '.join(f'[{c}]' for c in CUES)}.''' if CUES else '') + '''
 - Return every line, each with the "n" it came with.'''
 RATE = 44100                                   # the sample rate asked of the speech model
-GAP = (0.12, 0.22)                             # quiet left before and after each spoken line, seconds
+GAP = (0.06, 0.12)                             # quiet left before and after each spoken line, seconds: in an argument the next one comes in fast
 BAND_MARGINS = (60, 120)                       # captions keep clear of the left edge and of the apps' buttons on the right
 CAPTION_CHARS = 54                             # the most a caption shows at once: two rows of the band
 LIMIT = 50 * 1024 * 1024                       # the bucket takes files up to 50 MiB
@@ -194,6 +196,12 @@ def deal(name, asks, hand=3):
 
     Asked to choose freely from the whole list, the model puts the same two on every line. The same video always gets the same deal."""
     deck = random.Random(name).sample(NAMES, len(NAMES))
+    comebacks = SETTINGS.get('comebacks', {})
+    for who, line in comebacks.get('signature', {}).items():    # his own line from the cartoon is his first comeback
+        ask = next((a for a in asks if a.get('comeback') and a.get('speaker') == who), None)
+        if ask:
+            ask['signature'] = line
+            ask.update({k: ask[k] + max(0, len(line.split()) - comebacks.get('words', 0)) for k in ('min_words', 'max_words') if k in ask})
     for i, ask in enumerate(a for a in asks if not a.get('fixed') and deck):
         ask['pick'] = [deck[(2 * i + k) % len(deck)] for k in range(min(hand, len(deck)))]
     # Every few plain lines carry a your-mom or your-dad joke, by turns: left to choose, the model tells none or one on every line.
@@ -275,7 +283,10 @@ def caption_problem(line, text):
     if len(re.findall(r'[,.!?]', text)) < words // 12:
         return 'hardly any punctuation: a comma, full stop or question mark every ten words or so'
     said, own = re.findall(r'[a-z]+', text.lower()), ' '.join(re.findall(r'[a-z]+', line['text'].lower()))
-    copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
+    signature = ' '.join(re.findall(r'[a-z]+', line.get('signature', '').lower()))  # the speaker's own line from the cartoon is in the prompt too
+    if signature and signature not in ' '.join(said):
+        return f'this line is marked "signature": its comeback is "{line["signature"]}", word for word, then the line itself'
+    copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own and run not in signature), None)
     if copied:
         return f'"{copied}" is copied from the examples you were shown: they only show the shape, make up your own'
     if 'hoina ho sere' in ' '.join(said) and 'hoina ho sere' not in own:
@@ -295,6 +306,8 @@ def caption_problem(line, text):
             return f'the line names {name}: keep the name where it was'
         if there and not was and name not in ('Muji', line.get('to')):
             return f'{line["speaker"]} is talking to {line.get("to", "his friend")}, not to {name}'
+    if line.get('to') and not re.search(rf'\b{line["to"]}\b', text, re.I):
+        return f'{line["speaker"]} is talking to {line["to"]}: say his name, "{line["to"]}", in the line'
     return ''
 
 
@@ -410,8 +423,8 @@ def speak(text, speaker, engine):
     raise SystemExit(f'{name} could not say a line ({problem})')
 
 
-def tidy(pcm):
-    """Cuts the silence off both ends and brings the line to an even level."""
+def tidy(pcm, pauses=True):
+    """Cuts the silence off both ends, shortens long pauses inside the line, and brings it to an even level."""
     s = array.array('h')
     s.frombytes(pcm[:len(pcm) // 2 * 2])
     win, floor = RATE // 100, 32768 * 10 ** (-42 / 20)
@@ -420,6 +433,8 @@ def tidy(pcm):
         return array.array('h')
     pad = 3 * win
     s = s[max(0, loud[0] - pad):min(len(s), loud[-1] + win + pad)]
+    if pauses:
+        s = shorten_pauses(s, win)
     rms = math.sqrt(sum(v * v for v in s) / len(s)) or 1
     gain = min(32768 * 10 ** (-18 / 20) / rms, 30000 / max(abs(v) for v in s))
     return array.array('h', (int(v * gain) for v in s))
@@ -438,7 +453,7 @@ def voice_line(line, new, engine, work, fresh):
         kept = json.loads(note.read_text())
         if all(kept.get(k) == v for k, v in want.items()):
             return path, kept
-    samples = tidy(to_samples((HERE.parent / take).read_bytes(), voice.get('speed', 1)) if take else speak(new['say'], line['speaker'], engine))
+    samples = tidy(to_samples((HERE.parent / take).read_bytes(), voice.get('speed', 1)), pauses=False) if take else tidy(speak(new['say'], line['speaker'], engine))
     if len(samples) < RATE // 5:
         raise SystemExit(f"line {line['n']} came back silent")
     with wave.open(str(path), 'wb') as out:
@@ -463,6 +478,29 @@ def voice_all(lines, new, work, fresh):
         except NoCredit as why:
             print(f"  {label}: the account cannot use it ({str(why).split(':')[0]}); using the next speech model for the whole video")
     raise SystemExit('no speech model in settings.json could be used: add credit at Gemini, ElevenLabs or Fish Audio, or list a free model')
+
+
+def shorten_pauses(s, win):
+    """Cuts every pause inside a line down to SETTINGS['max_pause'] seconds.
+
+    The voice stops for a long breath at every full stop and "!", which sounds read out rather than shouted in an argument.
+    A pause is a stretch quieter than 35 dB under the line's loudest moment; half of what is kept stays on each side of the cut."""
+    most = round(SETTINGS.get('max_pause', 0) * RATE)
+    if not most or not s:
+        return s
+    floor, keep, a, quiet = max(abs(v) for v in s) * 10 ** (-35 / 20), [], 0, None
+    for i in range(0, len(s), win):
+        if max(abs(v) for v in s[i:i + win]) < floor:
+            quiet = i if quiet is None else quiet
+            continue
+        if quiet is not None and i - quiet > most:
+            keep.append((a, quiet + most // 2))
+            a = i - most // 2
+        quiet = None
+    out = array.array('h')
+    for x, y in keep + [(a, len(s))]:
+        out.extend(s[x:y])
+    return out
 
 
 # ---------------------------------------------------------------- 3. timing

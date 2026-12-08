@@ -46,7 +46,7 @@ const SCRIPT = [
   ['sarki', 'Hoina! Keyword le word khojxa. Yesle artha khojxa, word namile ni vetxa.', 'No! Keyword search looks for the word. This looks for the meaning, and finds it even when the words do not match.', 2],
   ['sarki', 'RAG ma ni yehi ho. Vector database bata najik ko chunk LLM lai dinxa.', 'RAG is the same thing. It gives the nearest chunks from the vector database to the LLM.', 0],
   ['bahun', 'Tyaso vaye \'buddhiman\' khojda mero naam aauxa hola. Ma ta genius!', 'Then if you search for \'intelligent\', my name must come up. I am a genius, after all!', 1],
-  ['sere', 'Hoina! Tero embedding ta gadha ko najikai xa.', 'No! Your embedding sits right next to \'donkey\'.', 1],
+  ['sere', 'Hoina! Tero embedding ta murkha ko najikai xa.', 'No! Your embedding sits right next to \'fool\'.', 1],
 ];
 let clock = OPEN;
 const goesOn = i => i > 0 && SCRIPT[i - 1][0] === SCRIPT[i][0] && !SCRIPT[i - 1][4]?.fixed && !SCRIPT[i][4]?.fixed;    // the same person carries on
@@ -181,12 +181,12 @@ const LABELS = {
   flow: { a: at(16) + 6.4, b: at(17), text: 'najik ko chunk → LLM → jawaf', english: 'Nearest chunks → LLM → answer' },
   find2: { a: at(17) + 0.3, b: DURATION, text: 'khoj: buddhiman', english: 'Search: intelligent' },
   smart: { a: at(17) + 0.9, b: DURATION, text: 'buddhiman', english: 'intelligent' },
-  donkey: { a: at(17) + 1.4, b: DURATION, text: 'gadha', english: 'donkey' },
+  fool: { a: at(17) + 1.4, b: DURATION, text: 'murkha', english: 'fool' },
   me: { a: at(17) + 2.6, b: DURATION, text: 'ma', english: 'me' },
   hope: { a: at(17) + 4.4, b: at(18) + 0.5, text: 'mero naam aauxa?', english: 'Will my name come up?' },
   near2: { a: at(18) + 1.7, b: DURATION, text: 'najik', english: 'Near' },
   far2: { a: at(18) + 2.5, b: DURATION, text: 'tadha', english: 'Far' },
-  verdict: { a: at(18) + 3.0, b: DURATION, text: 'gadha ko najikai', english: 'Right next to the donkey' },
+  verdict: { a: at(18) + 3.0, b: DURATION, text: 'murkha ko najikai', english: 'Right next to the fool' },
 };
 const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= DURATION ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
 const CAP_Y = 824;                             // the line under each diagram where its caption sits
@@ -483,10 +483,10 @@ function drawRag(t) {
   write(LABELS.flow.text, 540, CAP_Y, ACC, shown(t, LABELS.flow), 36);
 }
 
-/* The last search: for "intelligent". He hopes to be near it; he is next to the donkey. */
-const SMART = [0.80, 0.66], DONKEY = [0.16, 0.24], HOPING = [[0.50, 0.50], [0.64, 0.58]], LANDED = [0.32, 0.30];
+/* The last search: for "intelligent". He hopes to be near it; he is next to "fool". */
+const SMART = [0.80, 0.66], FOOL = [0.16, 0.24], HOPING = [[0.50, 0.50], [0.64, 0.58]], LANDED = [0.32, 0.30];
 function drawJoke(t) {
-  const b = LOW, S = on(b, SMART), D = on(b, DONKEY);
+  const b = LOW, S = on(b, SMART), D = on(b, FOOL);
   chip(LABELS.find2.text, 540, 384, ACC, eob(prog(t, LABELS.find2.a, LABELS.find2.a + 0.4)), 38);
   sheet(b, 1);
   [[0.92, 0.40], [0.62, 0.92], [0.07, 0.48], [0.50, 0.10], [0.44, 0.84]].forEach(([u, v], i) => { const p = on(b, [u, v]); point(p[0], p[1], INK, 0.3 * prog(t, at(17) + 0.6 + i * 0.1, at(17) + 1.0 + i * 0.1), 7); });
@@ -500,7 +500,7 @@ function drawJoke(t) {
   link(me, S, INK, 0.7 * shown(t, LABELS.far2), true, E(t, LABELS.far2.a - 0.3, LABELS.far2.a + 0.7), 3);
   write(LABELS.far2.text, (me[0] + S[0]) / 2 - 24, (me[1] + S[1]) / 2 - 42, INK, 0.9 * shown(t, LABELS.far2), 30);
   point(S[0], S[1], ACC, eob(prog(t, LABELS.smart.a, LABELS.smart.a + 0.4)), 14); write(LABELS.smart.text, S[0], S[1] - 72, ACC, look, 32);
-  point(D[0], D[1], NEG, eob(prog(t, LABELS.donkey.a, LABELS.donkey.a + 0.4)), 14); tag(LABELS.donkey.text, D[0], D[1], 'd', NEG, shown(t, LABELS.donkey));
+  point(D[0], D[1], NEG, eob(prog(t, LABELS.fool.a, LABELS.fool.a + 0.4)), 14); tag(LABELS.fool.text, D[0], D[1], 'd', NEG, shown(t, LABELS.fool));
   point(me[0], me[1], POS, eob(prog(t, LABELS.me.a, LABELS.me.a + 0.4)), 14); tag(LABELS.me.text, me[0], me[1], 'd', INK, shown(t, LABELS.me), 34);
   write(LABELS.hope.text, 540, CAP_Y, INK, shown(t, LABELS.hope), 38);
   write(LABELS.verdict.text, 540, CAP_Y, NEG, shown(t, LABELS.verdict), 42);
