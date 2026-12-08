@@ -18,7 +18,7 @@
                 "signature": {"Bahun": "Tesko bau ko saraddha ma ta jay jay garthyo, aaile malai muji bhanxa randi ko ban le."}},
   "jokes": {"every": 4, "kinds": ["mom", "dad"], "words": 8, "curse_words": 3},
   "mood_cues": ["angry", "shouting", "laughing", "sighing"],
-  "stretch": {"fastest": 0.7, "warn": 1.6},
+  "stretch": {"fastest": 0.6, "warn": 1.6},
   "max_pause": 0.25,
   "music_under_voice": 0.6,
   "loudness_lufs": -14,

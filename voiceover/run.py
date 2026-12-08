@@ -226,6 +226,7 @@ def worn_out(lines, got):
     opening sentence, may share two runs of three words, gaali aside, with a comeback before it. Each "teri aama ko"
     swears by a word that no line before it has sworn by."""
     limit, seen, told, cursed, bad = max(2, len(lines) // 4), {}, {}, {}, {}
+    sworn_by = {l['n']: re.findall(r'teri aama ko ([a-z]+)', got[l['n']].lower()) for l in lines if not l.get('fixed')}
     favoured = max(limit, round(len(lines) * SETTINGS.get('favourites', {}).get('share', 0)))     # the favourites may come back more often
     for l in lines:
         if l.get('fixed'):
@@ -241,8 +242,9 @@ def worn_out(lines, got):
         sworn = re.findall(r'teri aama ko ([a-z]+)', ' '.join(words))         # "teri aama ko RNN": what each one swears by is new every time
         twice = next((w for w in sworn if w in cursed), None)
         if twice:
-            bad[l['n']] = f'"teri aama ko {twice}" was the curse of line {cursed[twice]}: swear by another word here, the one this line is about'
-            bad.setdefault(cursed[twice], f'"teri aama ko {twice}" is the curse of line {l["n"]} too: swear by another word here, the one this line is about')   # whichever of the two was just written goes back
+            taken = lambda n: ', '.join(sorted({w for m, ws in sworn_by.items() if m != n for w in ws}))
+            bad[l['n']] = f'"teri aama ko {twice}" was the curse of line {cursed[twice]}. Other lines swear by {taken(l["n"])}: swear by a word of this line that none of them uses'
+            bad.setdefault(cursed[twice], f'"teri aama ko {twice}" is the curse of line {l["n"]} too. Other lines swear by {taken(cursed[twice])}: swear by a word of this line that none of them uses')   # whichever of the two was just written goes back
         elif again:
             bad[l['n']] = f'"{" ".join(again[0])}": this comeback tells the story that line {told[again[0]]} told. Make up a different story here'
         elif spent:

@@ -21,12 +21,12 @@ const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x
    Beats said one after another by the same person are one turn: one stored line, under one or two
    shots of him, so the talk does not keep cutting between the characters. The diagrams are timed to
    the beats. The voiced copy adds a good many words to every line, so a beat that starts a turn gets
-   the time of itself plus twelve words at 2.9 words a second, plus half a second, and at least 3.6 s;
+   the time of itself plus twelve words at 3.5 words a second (how fast the angry voices go), plus half a second, and at least 3.6 s;
    a beat that carries a turn on gets six extra words instead of twelve. Each starts when the one
    before ends. */
 const NAMES = { muji: 'Muji', sere: 'Sere', sarki: 'Sarki', bahun: 'Bahun' };
 const OPEN = 1.2;                              // music only, before anyone speaks
-const pace = (line, goesOn) => Math.max(3.6, tenth((line.split(/\s+/).length + (goesOn ? 6 : 12)) / 2.9 + 0.5));
+const pace = (line, goesOn) => Math.max(3.6, tenth((line.split(/\s+/).length + (goesOn ? 6 : 12)) / 3.5 + 0.5));
 const SCRIPT = [
   ['muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur', 0,
     { seconds: 3.3, fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video, over the giggling shot: never rewritten
@@ -165,8 +165,8 @@ const LABELS = {
   doc3: { a: at(12) + 0.8, b: at(14), text: 'gadi ko tel', english: 'fuel for a vehicle' },
   doc4: { a: at(12) + 1.0, b: at(14), text: 'bike service', english: 'bike servicing' },
   doc5: { a: at(12) + 1.2, b: at(14), text: 'cricket score', english: 'a cricket score' },
-  same: { a: at(13) + 0.6, b: at(13) + 4.4, text: 'question ko ni embedding, eutai model le', english: 'Embed the question too, with the same model' },
-  cos: { a: at(13) + 4.6, b: at(14), text: 'najik napne: cosine similarity', english: 'Closeness is measured with cosine similarity' },
+  same: { a: at(13) + 0.5, b: at(13) + 3.0, text: 'question ko ni embedding, eutai model le', english: 'Embed the question too, with the same model' },
+  cos: { a: at(13) + 3.1, b: at(14), text: 'najik napne: cosine similarity', english: 'Closeness is measured with cosine similarity' },
   find: { a: at(14) + 0.2, b: at(16), text: 'khoj: car', english: 'Search: car' },
   kw: { a: at(14) + 0.5, b: at(16), text: 'KEYWORD', english: 'Keyword search' },
   rows: { a: at(14) + 0.9, b: at(16), text: ROWS.join(' / '), english: 'the price of a car / fuel for a vehicle / cat food' },
@@ -174,11 +174,11 @@ const LABELS = {
   alike: { a: at(14) + 5.0, b: at(15) + 0.7, text: 'keyword search jastai?', english: 'The same as keyword search?' },
   sense: { a: at(15) + 4.2, b: at(16), text: 'word namile ni artha le vetxa', english: 'It finds by meaning even when the words do not match' },
   rag: { a: at(16) + 0.2, b: at(17), text: 'RAG', english: 'RAG: retrieval-augmented generation' },
-  ask: { a: at(16) + 0.5, b: at(17), text: 'question', english: 'Question' },
-  store: { a: at(16) + 1.5, b: at(17), text: 'vector database', english: 'Vector database' },
-  chunks: { a: at(16) + 3.6, b: at(17), text: 'najik ko chunk', english: 'The nearest chunks' },
-  llm: { a: at(16) + 5.2, b: at(17), text: 'LLM', english: 'LLM' },
-  flow: { a: at(16) + 6.4, b: at(17), text: 'najik ko chunk → LLM → jawaf', english: 'Nearest chunks → LLM → answer' },
+  ask: { a: at(16) + 0.4, b: at(17), text: 'question', english: 'Question' },
+  store: { a: at(16) + 1.2, b: at(17), text: 'vector database', english: 'Vector database' },
+  chunks: { a: at(16) + 2.9, b: at(17), text: 'najik ko chunk', english: 'The nearest chunks' },
+  llm: { a: at(16) + 4.2, b: at(17), text: 'LLM', english: 'LLM' },
+  flow: { a: at(16) + 4.6, b: at(17), text: 'najik ko chunk → LLM → jawaf', english: 'Nearest chunks → LLM → answer' },
   find2: { a: at(17) + 0.3, b: DURATION, text: 'khoj: buddhiman', english: 'Search: intelligent' },
   smart: { a: at(17) + 0.9, b: DURATION, text: 'buddhiman', english: 'intelligent' },
   fool: { a: at(17) + 1.4, b: DURATION, text: 'murkha', english: 'fool' },
@@ -384,7 +384,7 @@ function drawLearn(t) {
   ctx.beginPath(); ctx.roundRect(410, 460, 250, 180, 26); ctx.fillStyle = rgba(PANEL, 0.92); ctx.fill(); glowStroke(rgba(ACC, 0.75 + 0.25 * busy), 4, 14 + 12 * busy);
   write(LABELS.model.text, 535, 552, ACC, shown(t, LABELS.model), 50, 'center', HEAVY);
   arrow(672, 550, 726, 550, INK, 0.7, E(t, at(11) + 2.0, at(11) + 2.5));
-  const box = { x: 742, y: 428, w: 240, h: 240 }, k = E(t, at(11) + 2.6, at(11) + 6.4), seen = prog(t, at(11) + 2.2, at(11) + 2.6);
+  const box = { x: 742, y: 428, w: 240, h: 240 }, k = E(t, at(11) + 2.6, at(11) + 5.6), seen = prog(t, at(11) + 2.2, at(11) + 2.6);
   ctx.save(); ctx.globalAlpha *= seen;
   ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 20); ctx.fillStyle = rgba(PANEL, 0.7); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(INK, 0.45); ctx.stroke();
   LEARNT.forEach(p => { const q = on(box, [lerp(p.from[0], p.to[0], k), lerp(p.from[1], p.to[1], k)]); point(q[0], q[1], KINDS[p.kind], 1, 9); });
@@ -399,13 +399,13 @@ function drawLearn(t) {
 const DOCS = [[LABELS.doc1, [0.72, 0.26], 'd', NEG], [LABELS.doc2, [0.88, 0.70], 'u', NEG], [LABELS.doc3, [0.14, 0.78], 'r', LIT], [LABELS.doc4, [0.22, 0.42], 'r', LIT], [LABELS.doc5, [0.10, 0.14], 'r', POS]];
 const ASKED = [0.74, 0.50];
 function drawSearch(t) {
-  const b = LOW, q = on(b, ASKED), fly = E(t, at(13) + 1.0, at(13) + 2.2), found = prog(t, at(13) + 3.4, at(13) + 3.9);
+  const b = LOW, q = on(b, ASKED), fly = E(t, at(13) + 0.8, at(13) + 1.8), found = prog(t, at(13) + 2.6, at(13) + 3.0);
   sheet(b, 1);
-  const ring = E(t, at(13) + 2.6, at(13) + 3.6);
+  const ring = E(t, at(13) + 2.0, at(13) + 2.8);
   if (ring > 0) { ctx.beginPath(); ctx.arc(q[0], q[1], 152 * ring, 0, TAU); ctx.fillStyle = rgba(ACC, 0.08 * ring); ctx.fill(); ctx.setLineDash([10, 9]); ctx.lineWidth = 3; ctx.strokeStyle = rgba(ACC, 0.8 * ring); ctx.stroke(); ctx.setLineDash([]); }
   DOCS.forEach(([l, p, side, color], i) => {
     const d = on(b, p), a = shown(t, l), hit = i < 2;
-    if (hit) link(q, d, ACC, found, false, E(t, at(13) + 3.4 + i * 0.3, at(13) + 3.9 + i * 0.3));
+    if (hit) link(q, d, ACC, found, false, E(t, at(13) + 2.6 + i * 0.3, at(13) + 3.0 + i * 0.3));
     point(d[0], d[1], color, eob(prog(t, l.a, l.a + 0.4)) * (hit ? 1 : lerp(1, 0.35, found)), 11);
     card(l.text, d[0], d[1], side, hit && found > 0 ? ACC : INK, a * (hit ? 1 : lerp(1, 0.35, found)), 28);
   });
@@ -446,9 +446,9 @@ function drawRag(t) {
   const s = at(16), y = 560;
   chip(LABELS.rag.text, 540, 384, ACC, eob(prog(t, LABELS.rag.a, LABELS.rag.a + 0.4)), 40);
   chip(LABELS.ask.text, 170, y, ACC, eob(prog(t, LABELS.ask.a, LABELS.ask.a + 0.4)), 30);
-  arrow(262, y, 340, y, INK, 0.7, E(t, s + 1.0, s + 1.5));
+  arrow(262, y, 340, y, INK, 0.7, E(t, s + 0.8, s + 1.2));
   // the vector database: a drum full of points, two of them near the question
-  const db = shown(t, LABELS.store), near = prog(t, s + 2.6, s + 3.2);
+  const db = shown(t, LABELS.store), near = prog(t, s + 2.1, s + 2.6);
   if (db > 0) {
     ctx.save(); ctx.globalAlpha *= db;
     const x = 430, w = 150, top = y - 84, h = 168;
@@ -461,16 +461,16 @@ function drawRag(t) {
     }
     ctx.restore();
   }
-  arrow(516, y, 594, y, INK, 0.7, E(t, s + 3.2, s + 3.7));
+  arrow(516, y, 594, y, INK, 0.7, E(t, s + 2.6, s + 3.0));
   [0, 1, 2].forEach(i => {                     // the chunks that come out: the two nearest, and one that was not near enough
-    const a = eob(prog(t, s + 3.6 + i * 0.25, s + 4.0 + i * 0.25)), cy = y - 62 + i * 62, hit = i < 2;
+    const a = eob(prog(t, s + 2.9 + i * 0.25, s + 3.2 + i * 0.25)), cy = y - 62 + i * 62, hit = i < 2;
     if (a <= 0) return;
     ctx.save(); ctx.globalAlpha *= Math.min(1, a) * (hit ? 1 : 0.35);
     ctx.beginPath(); ctx.roundRect(612, cy - 23, 156, 46, 10); ctx.fillStyle = rgba(PANEL, 0.92); ctx.fill(); glowStroke(rgba(hit ? ACC : INK, 0.9), 2.5, hit ? 12 : 0);
     for (let r = 0; r < 2; r++) { ctx.beginPath(); ctx.roundRect(626, cy - 11 + r * 14, 128 - r * 40, 6, 3); ctx.fillStyle = rgba(INK, 0.6); ctx.fill(); }
     ctx.restore();
   });
-  arrow(784, y, 836, y, INK, 0.7, E(t, s + 4.8, s + 5.2));
+  arrow(784, y, 836, y, INK, 0.7, E(t, s + 3.8, s + 4.2));
   const llm = eob(prog(t, LABELS.llm.a, LABELS.llm.a + 0.4)), think = 0.5 + 0.5 * Math.sin(t * 6);
   if (llm > 0) {
     ctx.save(); ctx.globalAlpha *= Math.min(1, llm);
