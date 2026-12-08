@@ -57,7 +57,7 @@ FORMAT = '''
 You will be given a JSON object. "video" says what the video is about. "lines" holds the dialogue in the order it is spoken: "speaker" says the line to "to", "text" is the line as first written, and "english" is what it means. Reply with one JSON object and nothing else:
 {"lines": [{"n": 1, "caption": "..."}]}
 - "caption": your line, in Roman letters only, never Devanagari. Use at least "min_words" words and never more than "max_words": what you add is gaali, roast, joke and comeback.
-- "pick" is this line's hand of names to call the friend: use one or two of them and add other gaali around them. Every line gets a different hand, so the swearing changes from line to line.
+- "pick" is a hand of names this line may call the friend, if one fits what is going on: every line gets a different hand, so the swearing changes from line to line.
 - A line marked "fixed" is a catchphrase: return it exactly as it is.
 - A line marked "comeback" opens with a comeback, a sentence of its own about the friend, then says its own line whole. No other line has one.
 - A line marked "joke" also tells a your-mom ("mom") or your-dad ("dad") joke about the friend, built from the topic.
@@ -179,6 +179,16 @@ def gaali_in(text):
     return len(gaali_of(text))
 
 
+def gaali_run(text):
+    """The most gaali said one straight after another, with no other word between them ("randi ko xora muji bandar" is 3)."""
+    words, i, run, most = re.findall(r'[a-z]+', text.lower()), 0, 0, 0
+    while i < len(words):
+        hit = next((g for g in GAALI if tuple(words[i:i + len(g)]) == g), None)
+        run = run + 1 if hit else 0
+        most, i = max(most, run), i + (len(hit) if hit else 1)
+    return most
+
+
 def deal(name, asks, hand=3):
     """Gives every line a hand of the prompt's names to choose from, a different one each time.
 
@@ -193,7 +203,7 @@ def deal(name, asks, hand=3):
         if every and kinds and i % every == every - 1:
             ask['joke'] = kinds[i // every % len(kinds)]
             ask.update({k: ask[k] + jokes.get('words', 0) for k in ('min_words', 'max_words') if k in ask})
-        elif every and i % every == 0:             # and others swear by the friend's mother with the line's tech word
+        elif every and i % every == 1:             # and others swear by the friend's mother with the line's tech word (never the first line: nobody is wrong yet)
             ask['curse'] = True
             ask.update({k: ask[k] + jokes.get('curse_words', 0) for k in ('min_words', 'max_words') if k in ask})
 
@@ -244,14 +254,14 @@ def caption_problem(line, text):
     if words > line['max_words'] + 1:
         return f'too long, {words} words: {line["max_words"]} at most, with nothing the line says left out'
     if GAALI and gaali_in(text) < SETTINGS.get('min_gaali', 0):
-        return f'too tame, {gaali_in(text)} gaali: every line has at least {SETTINGS["min_gaali"]}, in strings and in more than one place'
+        return f'too tame, {gaali_in(text)} gaali: every line has at least {SETTINGS["min_gaali"]}, each with a reason from what is going on'
+    if gaali_run(text) >= 3:
+        return f'{gaali_run(text)} gaali in a row with nothing between them: two together at most, each with a reason from what is going on'
     alone = [w for w in re.findall(r'(?:^|[.!?])\s*([A-Za-z]+)[.!?]', text) if not re.search(rf'(?:^|[.!?])\s*{w}[.!?]', line['text'], re.I)]
     if alone:
         return f'"{alone[0]}" stands alone as its own sentence: put it inside a sentence'
     if len(re.findall(r'[,.!?]', text)) < words // 12:
         return 'hardly any punctuation: a comma, full stop or question mark every ten words or so'
-    if line.get('pick') and not any(f' {g} ' in f" {' '.join(re.findall(r'[a-z]+', text.lower()))} " for g in line['pick']):
-        return f'none of this line\'s "pick" is there: {", ".join(line["pick"])}'
     said, own = re.findall(r'[a-z]+', text.lower()), ' '.join(re.findall(r'[a-z]+', line['text'].lower()))
     copied = next((run for i in range(len(said) - 5) if (run := ' '.join(said[i:i + 6])) in PROMPT_WORDS and run not in own), None)
     if copied:

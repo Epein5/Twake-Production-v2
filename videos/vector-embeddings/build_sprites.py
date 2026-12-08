@@ -13,33 +13,24 @@ SIZE = (716, 576)    # every frame is saved at this size, the shape of the foota
 FULL = (62, 0, 716, 576)
 # Each shot, in the order video.js shows them: clip, first frame, how many frames, and the part of the
 # 792x576 picture to show (x, y, width, height). The source has black bars about 10 px wide down both
-# sides, so x stays between 14 and 778. The comment names the line of the script the shot belongs to.
+# sides, so x stays between 14 and 778. The comment names the beats of the script the shot belongs to;
+# a turn of several beats by one person has one or two shots.
 SHOTS = [
     ('muji/clip_01.mp4', 0, 68, FULL),                     # the opening: Muji giggling, then his catchphrase
-    ('muji+sere/clip_01.mp4', 0, 54, (14, 94, 600, 482)),  # 2 Muji turned towards Sere, bringing up the topic
-    ('muji/clip_02.mp4', 4, 48, FULL),                     # 2
-    ('bahun/clip_05.mp4', 24, 96, FULL),                   # 3
-    ('sere/clip_05.mp4', 0, 96, (38, 0, 716, 576)),        # 4 a close-up for the first "Hoina!"
-    ('sarki/clip_13.mp4', 0, 72, FULL),                    # 5
-    ('sarki/clip_12.mp4', 0, 46, FULL),                    # 5
-    ('sere/clip_01.mp4', 20, 96, (74, 0, 700, 563)),       # 6 a dark tree trunk fills the left edge of this shot; start past it
+    ('muji+sere/clip_01.mp4', 0, 57, (14, 94, 600, 482)),  # 2 Muji turned towards Sere, bringing up the topic
+    ('bahun/clip_05.mp4', 24, 140, FULL),                  # 3
+    ('sere/clip_05.mp4', 0, 100, (38, 0, 716, 576)),       # 4-6 Sere's long turn: a close-up for the first "Hoina!"
+    ('sere/clip_09.mp4', 0, 253, FULL),                    # 4-6
     ('bahun/clip_06.mp4', 0, 81, FULL),                    # 7
-    ('bahun/clip_15.mp4', 0, 43, (38, 0, 716, 576)),       # 7
-    ('sere/clip_02.mp4', 0, 108, (292, 120, 486, 391)),    # 8 he is small and low in this shot: pushed in
-    ('muji/clip_03.mp4', 0, 57, (14, 0, 716, 576)),        # 9
-    ('sarki/clip_10.mp4', 0, 64, FULL),                    # 10
-    ('sarki/clip_02.mp4', 0, 69, (40, 60, 600, 483)),      # 10
-    ('muji/clip_02.mp4', 50, 42, FULL),                    # 11
-    ('muji/clip_04.mp4', 0, 30, (38, 0, 716, 576)),        # 11
-    ('sere/clip_09.mp4', 0, 120, FULL),                    # 12
+    ('sere/clip_01.mp4', 20, 156, (74, 0, 700, 563)),      # 8 a dark tree trunk fills the left edge of this shot; start past it
+    ('muji/clip_03.mp4', 0, 91, (14, 0, 716, 576)),        # 9
+    ('sarki/clip_13.mp4', 0, 72, FULL),                    # 10-12 Sarki's long turn
+    ('sarki/clip_02.mp4', 0, 69, (40, 60, 600, 483)),      # 10-12
     ('bahun/clip_11.mp4', 40, 75, (38, 0, 716, 576)),      # 13 he has walked into the frame by here
-    ('sere/clip_03.mp4', 0, 80, (164, 180, 492, 396)),     # 14 he stands low in this shot: pushed in
-    ('sere/clip_09.mp4', 125, 96, FULL),                   # 14
-    ('sarki/clip_08.mp4', 0, 48, FULL),                    # 15 before he turns away
-    ('sarki/clip_11.mp4', 0, 52, (38, 0, 716, 576)),       # 15
-    ('bahun/clip_05.mp4', 110, 54, FULL),                  # 16
-    ('bahun/clip_16.mp4', 0, 60, (14, 8, 706, 568)),       # 16 this shot also has a black bar along the top
-    ('sere/clip_01.mp4', 95, 81, (182, 0, 538, 432)),      # 17 pushed in for the last word
+    ('sarki/clip_10.mp4', 0, 64, FULL),                    # 14-15 Sarki again
+    ('sarki/clip_11.mp4', 0, 52, (38, 0, 716, 576)),       # 14-15
+    ('bahun/clip_16.mp4', 0, 71, (14, 8, 706, 568)),       # 16 this shot also has a black bar along the top
+    ('sere/clip_02.mp4', 0, 108, (292, 120, 486, 391)),    # 17 he is small and low in this shot: pushed in for the last word
 ]
 
 missing = sorted({clip for clip, *_ in SHOTS if not (ASSETS / 'people-hd' / clip).exists()})

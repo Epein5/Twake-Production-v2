@@ -17,38 +17,48 @@ const tenth = x => Math.round(x * 10) / 10;
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /* ----------------------------------------------------------------- script
-   The subtitles: [who, line, the same in English, how many shots of footage it runs over].
-   The voiced copy of the video adds a good many words to every line, so a line gets the time of
-   itself plus twelve words at 2.9 words a second, plus half a second, and at least 3.6 s. It
-   starts when the one before ends. */
+   The beats of the talk: [who, words, the same in English, how many shots of footage the turn runs over].
+   Beats said one after another by the same person are one turn: one stored line, under one or two
+   shots of him, so the talk does not keep cutting between the characters. The diagrams are timed to
+   the beats. The voiced copy adds a good many words to every line, so a beat that starts a turn gets
+   the time of itself plus twelve words at 2.9 words a second, plus half a second, and at least 3.6 s;
+   a beat that carries a turn on gets six extra words instead of twelve. Each starts when the one
+   before ends. */
 const NAMES = { muji: 'Muji', sere: 'Sere', sarki: 'Sarki', bahun: 'Bahun' };
 const OPEN = 1.2;                              // music only, before anyone speaks
-const pace = line => Math.max(3.6, tenth((line.split(/\s+/).length + 12) / 2.9 + 0.5));
+const pace = (line, goesOn) => Math.max(3.6, tenth((line.split(/\s+/).length + (goesOn ? 6 : 12)) / 2.9 + 0.5));
 const SCRIPT = [
   ['muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur', 0,
     { seconds: 3.3, fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video, over the giggling shot: never rewritten
-  ['muji', 'Oi Sere, yo vector embedding vaneko k ho?', 'Hey Sere, what is this vector embedding thing?', 2],
+  ['muji', 'Oi Sere, yo vector embedding vaneko k ho?', 'Hey Sere, what is this vector embedding thing?', 1],
   ['bahun', 'Word ko roll number jastai ho ni. Ekdam simple xa.', 'It is like a roll number for a word. Dead simple.', 1],
-  ['sere', 'Hoina! Text lai number ko list ma badalne ho.', 'No! It turns text into a list of numbers.', 1],
-  ['sarki', 'Tyo list naksa ma euta thau ho. Artha milne kura najik basxa.', 'That list is a place on a map. Things with similar meaning sit close together.', 2],
-  ['sere', 'Kukur ra biralo sangai, momo chai tadha.', 'Dog and cat side by side, momo far away.', 1],
-  ['bahun', 'Tyaso vaye spelling milne word najik hola. Ho ki haina?', 'Then words that are spelled alike must be close. Am I right or not?', 2],
+  ['sere', 'Hoina! Text lai number ko list ma badalne ho.', 'No! It turns text into a list of numbers.', 2],
+  ['sere', 'Tyo list chai naksa ma euta thau ho. Artha milne kura najik basxa.', 'That list is a place on a map. Things with similar meaning sit close together.', 0],
+  ['sere', 'Kukur ra biralo sangai, momo chai tadha.', 'Dog and cat side by side, momo far away.', 0],
+  ['bahun', 'Tyaso vaye spelling milne word najik hola. Ho ki haina?', 'Then words that are spelled alike must be close. Am I right or not?', 1],
   ['sere', 'Hoina! Artha herxa. Car ra cat ko spelling milxa, tara tadha basxa.', 'No! It looks at meaning. Car and cat are spelled alike, but they sit far apart.', 1],
   ['muji', 'Yo number kasle rakhxa ta?', 'So who sets these numbers?', 1],
   ['sarki', 'Kasaile rakhdaina. Model le dherai text padhera afai sikxa.', 'Nobody sets them. A model learns them itself by reading a lot of text.', 2],
-  ['muji', 'Yo kaha kaam lagxa ta?', 'And where is this used?', 2],
-  ['sere', 'Search ma. Question ko ni embedding banau, ani najik ko text khoja.', 'In search. Make an embedding of the question too, then look for the text nearest to it.', 1],
+  ['sarki', 'Ani yo search ma kaam lagxa.', 'And it is used in search.', 0],
+  ['sarki', 'Question ko ni embedding banau, ani najik ko text khoja.', 'Make an embedding of the question too, then look for the text nearest to it.', 0],
   ['bahun', 'Tyo ta keyword search nai vayo ni. Sajilo ta raixa.', 'That is just keyword search then. Easy, then.', 1],
-  ['sere', 'Hoina! Keyword le word khojxa. Yesle artha khojxa, word namile ni vetxa.', 'No! Keyword search looks for the word. This looks for the meaning, and finds it even when the words do not match.', 2],
-  ['sarki', 'RAG ma ni yehi ho. Vector database bata najik ko chunk LLM lai dinxa.', 'RAG is the same thing. It gives the nearest chunks from the vector database to the LLM.', 2],
-  ['bahun', 'Tyaso vaye \'buddhiman\' khojda mero naam aauxa hola. Ma ta genius!', 'Then if you search for \'intelligent\', my name must come up. I am a genius, after all!', 2],
+  ['sarki', 'Hoina! Keyword le word khojxa. Yesle artha khojxa, word namile ni vetxa.', 'No! Keyword search looks for the word. This looks for the meaning, and finds it even when the words do not match.', 2],
+  ['sarki', 'RAG ma ni yehi ho. Vector database bata najik ko chunk LLM lai dinxa.', 'RAG is the same thing. It gives the nearest chunks from the vector database to the LLM.', 0],
+  ['bahun', 'Tyaso vaye \'buddhiman\' khojda mero naam aauxa hola. Ma ta genius!', 'Then if you search for \'intelligent\', my name must come up. I am a genius, after all!', 1],
   ['sere', 'Hoina! Tero embedding ta gadha ko najikai xa.', 'No! Your embedding sits right next to \'donkey\'.', 1],
 ];
 let clock = OPEN;
+const goesOn = i => i > 0 && SCRIPT[i - 1][0] === SCRIPT[i][0] && !SCRIPT[i - 1][4]?.fixed && !SCRIPT[i][4]?.fixed;    // the same person carries on
 const LINES = SCRIPT.map(([who, text, english, shots, extra = {}], i) => {
   const t = clock;
-  clock = tenth(t + (extra.seconds || pace(text)) + (i === SCRIPT.length - 1 ? 0.6 : 0));      // the last line runs into the fade-out
+  clock = tenth(t + (extra.seconds || pace(text, goesOn(i))) + (i === SCRIPT.length - 1 ? 0.6 : 0));      // the last line runs into the fade-out
   return { who, text, english, shots, t, end: clock, ...extra };
+});
+const TURNS = [];                              // beats in a row by the same person: one stored line, one stretch of footage
+LINES.forEach((l, i) => {
+  if (goesOn(i)) Object.assign(TURNS[TURNS.length - 1], { end: l.end, text: TURNS[TURNS.length - 1].text + ' ' + l.text,
+    english: TURNS[TURNS.length - 1].english + ' ' + l.english });
+  else TURNS.push({ ...l });
 });
 const DURATION = clock;
 const at = n => LINES[n - 1].t;                // when line n starts, counting from 1
@@ -56,14 +66,15 @@ const T0 = at(2) + 1.0;                        // the opening runs until here; t
 
 /* ----------------------------------------- bottom half: the character footage
    The shots, in the order sprites.js lists them. The first runs under the music-only start and the
-   catchphrase; after that every line has its own one or two. A shot shorter than its time plays
-   forwards and then backwards. One picture per frame of footage, loaded when it is needed. */
+   catchphrase; after that every turn has its own one or two, sharing its time in proportion to their
+   length. A shot shorter than its time plays forwards and then backwards. One picture per frame of
+   footage, loaded when it is needed. */
 const SHOT_STARTS = [0];
-LINES.forEach(l => {
+TURNS.forEach(l => {
   const mine = SP.shots.slice(SHOT_STARTS.length, SHOT_STARTS.length + l.shots);
-  const frames = mine.reduce((sum, s) => sum + s.frames, 0), fit = Math.min(1, (l.end - l.t) * SP.fps / frames);
+  const frames = mine.reduce((sum, s) => sum + s.frames, 0);
   let used = 0;
-  mine.forEach(s => { SHOT_STARTS.push(l.t + used / SP.fps * fit); used += s.frames; });
+  mine.forEach(s => { SHOT_STARTS.push(l.t + (l.end - l.t) * used / frames); used += s.frames; });
 });
 if (SHOT_STARTS.length !== SP.shots.length) throw new Error(`the script uses ${SHOT_STARTS.length} shots, build_sprites.py made ${SP.shots.length}`);
 const shotAt = t => { let k = 0; SHOT_STARTS.forEach((s, i) => { if (t >= s) k = i; }); return k; };
@@ -529,7 +540,7 @@ window.Kit.start({
           cast: Object.values(NAMES), caption_band: [BAND.top, BAND.bottom] },
   timeline: [
     { kind: 'title', start: 0, end: DURATION, text: 'Vector Embedding k ho?', data: { english: 'What is a vector embedding?' } },
-    ...LINES.map(l => ({ kind: 'caption', start: l.t, end: l.end, text: l.text,
+    ...TURNS.map(l => ({ kind: 'caption', start: l.t, end: l.end, text: l.text,
       data: { speaker: NAMES[l.who], english: l.english, clip: SP.shots[shotAt(l.t)].clip, ...(l.fixed ? { fixed: true, say: l.say } : {}) } })),
     ...Object.entries(SCENES).map(([name, [a, b]]) => ({ kind: 'chapter', start: tenth(a), end: tenth(b), text: name, data: {} })),
     ...Object.values(LABELS).map(l => ({ kind: 'label', start: tenth(l.a), end: tenth(l.b), text: l.text, data: { english: l.english } })),
