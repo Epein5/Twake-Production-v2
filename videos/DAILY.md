@@ -12,8 +12,10 @@ Take the time it needs (about an hour and a half). Run long commands in the back
 
 ## 2. Pick the topic
 
-- Take the first unticked line under "Next" in `videos/topics.md`. Its folder name is `<name>` below.
-- If `videos/<name>/published.json` already exists, that topic was done on an earlier day: tick it, and take the next.
+- Find today's date in Nepal time (`TZ=Asia/Kathmandu date +%-d`) and take the line with that date in `videos/topics.md`. Its folder name is `<name>` below.
+- If today's line is already ticked, or `videos/<name>/published.json` already exists, today's video is done: tick the line if it isn't, say so in the message, and stop. Never make two videos in one day.
+- If today has no line (the month's plan has run out), take the first line under "Later", give it today's date, and say in the message that next month's topics need planning.
+- If an earlier date's line is still unticked, a day was missed. Leave it, make today's video, and mention the missed topic in the message so the owner can decide.
 - The line says what the mistake is. Give it to the cast as `CLAUDE.md` describes how they treat each other: Muji says it with full confidence and doubles down, Sere stirs it, Sarki destroys it with the right answer, Bahun piles in. Look at how the last few videos went and vary who explains what and how the fight builds.
 
 ## 3. Write the script
@@ -52,7 +54,7 @@ The owner prefers Claude's lines to the model's, so write them yourself before p
 
 ## 8. Push, and wait for the voiced copy
 
-- Tick the topic in `videos/topics.md`. Commit `videos/<name>/` (`index.html`, `video.js`, `build_sprites.py`, `published.json`; `out/` and `sprites/` are ignored) and `videos/topics.md` to `main`, and push. The push starts the Voiceover workflow.
+- Tick today's line in `videos/topics.md`. Commit `videos/<name>/` (`index.html`, `video.js`, `build_sprites.py`, `published.json`; `out/` and `sprites/` are ignored) and `videos/topics.md` to `main`, and push. The push starts the Voiceover workflow.
 - `gh run list --workflow voiceover.yml --limit 1` gives the run; wait for it (`gh run watch <id> --exit-status`, about 10 minutes). If it fails, read the log for the reason (the log never holds the lines), fix what is in this repository and run it again by hand: `gh workflow run voiceover.yml -f name=<name>`. If it still fails, carry on without the voiced copy and say so.
 - `python3 voiceover/fetch.py <name>-vulgar` downloads the voiced copy to `voiceover/work/<name>/<name>-vulgar.mp4`. Look at a few frames of it: captions in the band and readable, and the Twake Production card at the end.
 
