@@ -541,6 +541,7 @@ window.Kit.start({
   duration: DURATION,
   ready: footage(0, 0),
   music: { file: '../../assets/music/bahun-ko-khasi-bgm.m4a', start: 0, volume: 0.36 },
+  ending: '../../assets/ending/twake-production.mp4',
   meta: { title: 'Vector Embedding k ho?', topic: 'Vector embeddings', language: 'Nepali in Roman script', format: 'character duel, split screen',
           cast: Object.values(NAMES), caption_band: [BAND.top, BAND.bottom] },
   timeline: [

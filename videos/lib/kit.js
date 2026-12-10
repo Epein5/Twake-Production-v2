@@ -139,8 +139,10 @@ function show(el, a, dy = 0) { el.style.opacity = clamp(a).toFixed(3); el.style.
 /* ------------------------------------------------------------------ start
    Hands the video to ../render.js and ../publish.js, and plays it when opened in a browser.
    `ready` is a promise for anything that must load first, such as images. `music` is
-   { file, start, volume }: a track to lay under the video, from which second, and how loud (0 to 1). */
-function start({ duration, meta, timeline, render, ready, music }) {
+   { file, start, volume }: a track to lay under the video, from which second, and how loud (0 to 1).
+   `ending` is a clip that render.js plays after the last frame with its own sound, such as
+   '../../assets/ending/twake-production.mp4'; it is not part of `duration` or the timeline. */
+function start({ duration, meta, timeline, render, ready, music, ending }) {
   const fadeEl = document.getElementById('fade');
   const renderAt = time => {
     const t = clamp(time, 0, duration);
@@ -149,12 +151,14 @@ function start({ duration, meta, timeline, render, ready, music }) {
     return drawn;
   };
   window.META = { ...meta, theme: THEME,
-    ...(music ? { music: { file: music.file.split('/').pop(), start: music.start, volume: music.volume } } : {}) };
+    ...(music ? { music: { file: music.file.split('/').pop(), start: music.start, volume: music.volume } } : {}),
+    ...(ending ? { ending: ending.split('/').pop() } : {}) };
   window.TIMELINE = timeline;
   window.DURATION = duration; window.FPS = FPS; window.SIZE = [W, H];
   window.renderAt = renderAt;
   window.READY = Promise.resolve(ready);
   if (music) window.MUSIC = music;
+  if (ending) window.ENDING = ending;
   if (query.has('render')) return window.READY.then(() => renderAt(0));
   const fit = () => { stage.style.transform = `scale(${Math.min(innerWidth / W, innerHeight / H)})`; };
   addEventListener('resize', fit); fit();

@@ -4,15 +4,18 @@
    node render.js cnn-kernel --stills 3,12.5       PNG stills -> cnn-kernel/out/stills/
    node render.js svm-kernel --from 38 --to 72     part of the timeline (for quick checks)
    node render.js cnn-kernel --query theme=ember   extra URL parameters for the page
-   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 20, and 6M or
-                                                   less: whatever keeps the file under Supabase's 50 MiB)
+   node render.js cnn-kernel --crf 18 --maxrate 20M   encoder quality and bitrate cap (defaults: 23, and 1500k or
+                                                   less: small files, and always under Supabase's 50 MiB)
    node render.js rnn --no-music                   leave out the music the page asks for
+   node render.js rnn --no-ending                  leave out the ending clip the page asks for
 
    A video folder holds an index.html that defines window.renderAt(t) and window.DURATION.
    Videos are vertical 1080x1920 unless the page sets window.SIZE = [width, height].
    A page that loads images sets window.READY to a promise, and frames wait for it.
    A page that wants music sets window.MUSIC = { file, start, volume }: a path relative to its folder,
    the second of the track to start from, and a volume from 0 to 1. It is faded in and out.
+   A page that sets window.ENDING to a clip's path (relative to its folder) gets that clip after its last
+   frame, fitted to the frame's width on black, with the clip's own sound. Only a full render adds it.
 */
 const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
@@ -31,7 +34,7 @@ const DIR = path.join(__dirname, name);
 const FPS = Number(opt('fps', 30));
 const WORKERS = Number(opt('workers', 4));
 const QUERY = opt('query', '');
-const CRF = opt('crf', '20');
+const CRF = opt('crf', '23');
 const OUT = path.resolve(DIR, opt('out', `out/${name}.mp4`));
 const FRAMES = path.join(DIR, 'frames');
 const PAGE = 'file://' + path.join(DIR, 'index.html') + '?render=1' + (QUERY ? '&' + QUERY : '');
@@ -52,7 +55,7 @@ async function shoot(page, t, file) {
 (async () => {
   const browser = await chromium.launch();
   const probe = await openPage(browser, [1080, 1920]);
-  const { size, duration, music } = await probe.evaluate(() => ({ size: window.SIZE || [1080, 1920], duration: window.DURATION, music: window.MUSIC || null }));
+  const { size, duration, music, ending } = await probe.evaluate(() => ({ size: window.SIZE || [1080, 1920], duration: window.DURATION, music: window.MUSIC || null, ending: window.ENDING || null }));
   await probe.close();
 
   if (opt('stills')) {
@@ -86,16 +89,31 @@ async function shoot(page, t, file) {
   await browser.close();
 
   const seconds = (last - first) / FPS;
-  const sound = music && !args.includes('--no-music')
-    ? ['-ss', String(music.start + first / FPS), '-t', String(seconds), '-i', path.resolve(DIR, music.file),
-       '-filter:a', `volume=${music.volume},afade=t=in:d=0.5,afade=t=out:st=${Math.max(0, seconds - 1.5)}:d=1.5`, '-c:a', 'aac', '-b:a', '160k', '-shortest']
-    : [];
-  // Supabase takes files up to 50 MiB, so a long video gets a lower bitrate cap than the usual 6 Mbps.
-  const MAXRATE = opt('maxrate', Math.min(6000, Math.floor(0.92 * 50 * 1024 * 1024 * 8 / seconds / 1000 - 180)) + 'k');
-  const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(FRAMES, 'f%05d.png'), ...sound,
-    '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
+  const withMusic = music && !args.includes('--no-music');
+  const endClip = ending && !args.includes('--no-ending') && first === 0 && last >= Math.round(duration * FPS) ? path.resolve(DIR, ending) : null;
+  const endSeconds = endClip ? Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', endClip]).stdout.toString()) : 0;
+  // Small files: at most 1.5 Mbps for the picture, less for a long video, so it always fits Supabase's 50 MiB.
+  const MAXRATE = opt('maxrate', Math.min(1500, Math.floor(0.92 * 50 * 1024 * 1024 * 8 / (seconds + endSeconds) / 1000 - 180)) + 'k');
+  const inputs = ['-framerate', String(FPS), '-i', path.join(FRAMES, 'f%05d.png')];
+  const graph = [`[0:v]scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,setsar=1[main]`];
+  if (withMusic) {
+    inputs.push('-ss', String(music.start + first / FPS), '-t', String(seconds), '-i', path.resolve(DIR, music.file));
+    graph.push(`[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=${music.volume},afade=t=in:d=0.5,afade=t=out:st=${Math.max(0, seconds - 1.5)}:d=1.5,apad,atrim=end=${seconds}[mus]`);
+  } else if (endClip) {
+    inputs.push('-f', 'lavfi', '-t', String(seconds), '-i', 'anullsrc=r=48000:cl=stereo');
+    graph.push('[1:a]anull[mus]');
+  }
+  let maps = ['-map', '[main]', ...(withMusic ? ['-map', '[mus]'] : [])];
+  if (endClip) {
+    inputs.push('-i', endClip);
+    graph.push(`[2:v]fps=${FPS},scale=${size[0]}:-2:flags=lanczos,pad=${size[0]}:${size[1]}:0:(oh-ih)/2:black,setsar=1,format=yuv420p[end]`,
+               `[2:a]aresample=48000,aformat=channel_layouts=stereo[endsound]`,
+               `[main][mus][end][endsound]concat=n=2:v=1:a=1[v][a]`);
+    maps = ['-map', '[v]', '-map', '[a]'];
+  }
+  const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', graph.join(';'), ...maps,
     '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-maxrate', MAXRATE, '-bufsize', 2 * parseFloat(MAXRATE) + MAXRATE.slice(-1), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-    '-movflags', '+faststart', OUT], { stdio: 'inherit' });
+    ...(withMusic || endClip ? ['-c:a', 'aac', '-b:a', '128k'] : []), '-r', String(FPS), '-movflags', '+faststart', OUT], { stdio: 'inherit' });
   if (enc.status !== 0) process.exit(enc.status || 1);
   fs.rmSync(FRAMES, { recursive: true, force: true });
   console.log('wrote', OUT);

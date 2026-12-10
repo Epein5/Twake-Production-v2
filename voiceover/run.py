@@ -714,20 +714,50 @@ def mix_audio(video, pieces, spoken, total, fps, work):
     heard = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(rough), '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr
     loudness = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', heard)[-1])
     target = SETTINGS['loudness_lufs']
-    ffmpeg('-i', str(rough), '-af', f'volume={target - loudness:.2f}dB,alimiter=limit=0.89:level=false', '-ar', '48000', str(work / 'audio.wav'))
+    noise = SETTINGS.get('noise') or {}
+    if noise.get('db') is None:
+        ffmpeg('-i', str(rough), '-af', f'volume={target - loudness:.2f}dB,alimiter=limit=0.89:level=false', '-ar', '48000', str(work / 'audio.wav'))
+        return target
+    # A faint, steady noise under everything, so the voices sound like a room and not a studio.
+    source = f"anoisesrc=color={noise.get('color', 'pink')}:sample_rate=48000:amplitude=0.5:seed=7"
+    probe = subprocess.run(['ffmpeg', '-hide_banner', '-f', 'lavfi', '-t', '5', '-i', source, '-af', 'astats=measure_overall=RMS_level:measure_perchannel=0', '-f', 'null', '-'],
+                           capture_output=True, text=True).stderr
+    level = float(re.findall(r'RMS level dB:\s+(-?[\d.]+)', probe)[-1])
+    ffmpeg('-i', str(rough), '-f', 'lavfi', '-t', f'{total:.3f}', '-i', source, '-filter_complex',
+           f"[0:a]volume={target - loudness:.2f}dB[v];[1:a]aformat=channel_layouts=stereo,volume={noise['db'] - level:.2f}dB[n];"
+           f"[v][n]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.89:level=false[out]", '-map', '[out]', '-ar', '48000', str(work / 'audio.wav'))
     return target
 
 
+def ending_clip(video):
+    """The clip the source video ends on (window.ENDING, kept in its metadata), from assets/ending, if there is one."""
+    name = video['metadata'].get('ending')
+    path = HERE.parent / 'assets' / 'ending' / pathlib.Path(str(name)).name if name else None
+    return path if path and path.is_file() else None
+
+
 def build(video, pieces, spoken, total, fps, work, out):
-    """Writes the finished MP4, small enough for the bucket. Returns its loudness, when it has voices."""
+    """Writes the finished MP4, small enough for the bucket, with the source's ending clip after the
+    last line (a voiced copy only). Returns its loudness, when it has voices."""
     loudness = mix_audio(video, pieces, spoken, total, fps, work) if spoken else None
+    end = ending_clip(video) if spoken else None
     sound_in = ['-i', 'audio.wav'] if spoken else []
-    sound_out = ['-map', '1:a', '-c:a', 'aac', '-b:a', '192k'] if spoken else ['-map', '0:a?', '-c:a', 'copy']
-    rate = int(min(6000, 0.92 * LIMIT * 8 / total / 1000 - 200))           # kbps for the picture: under 50 MiB, at most 6 Mbps
-    ffmpeg('-i', 'source.mp4', *sound_in, '-filter_complex', video_graph(pieces, fps), '-map', '[v]', *sound_out,
-           '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', f'{rate}k', '-bufsize', f'{2 * rate}k',
+    graph, picture, sound = video_graph(pieces, fps), '[v]', '1:a'
+    if end:
+        w, h = video['width'], video['height']
+        sound_in += ['-i', str(end)]
+        graph += (f";[v]setsar=1,format=yuv420p[main];[2:v]fps={fps},scale={w}:-2:flags=lanczos,pad={w}:{h}:0:(oh-ih)/2:black,setsar=1,format=yuv420p[end];"
+                  f"[1:a]aresample=48000,aformat=channel_layouts=stereo[said];[2:a]aresample=48000,aformat=channel_layouts=stereo[endsound];"
+                  f"[main][said][end][endsound]concat=n=2:v=1:a=1[vv][aa]")
+        picture, sound = '[vv]', '[aa]'
+    seconds = total + (float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(end)],
+                                            capture_output=True, text=True).stdout) if end else 0)
+    sound_out = ['-map', sound, '-c:a', 'aac', '-b:a', '128k'] if spoken else ['-map', '0:a?', '-c:a', 'copy']
+    rate = int(min(1500, 0.92 * LIMIT * 8 / seconds / 1000 - 200))         # kbps for the picture: small, and always under 50 MiB
+    ffmpeg('-i', 'source.mp4', *sound_in, '-filter_complex', graph, '-map', picture, *sound_out,
+           '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-maxrate', f'{rate}k', '-bufsize', f'{2 * rate}k',
            '-pix_fmt', 'yuv420p', '-r', str(fps), '-movflags', '+faststart', out.name, cwd=work)
-    return loudness
+    return loudness, seconds
 
 
 # -------------------------------------------------------------------- 6. save
@@ -825,7 +855,7 @@ def main():
 
     out = work / f"{name}-{SETTINGS['suffix']}.mp4"
     shown = captions_file(lines, new, video['metadata'].get('caption_band', [868, 1052]), work / 'captions.ass')
-    loudness = build(video, pieces, spoken, total, fps, work, out)
+    loudness, total = build(video, pieces, spoken, total, fps, work, out)
     print(f'wrote {out.relative_to(HERE.parent)}: {total:.1f} s (was {duration:.1f} s), {out.stat().st_size / 1e6:.1f} MB' + ('' if spoken else ', captions only'))
     if '--save' in flags:
         print(f'saved as video {save(name, video, lines, new, shown, model, out, loudness, total, writer)}')
