@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ne-Latn">
+<head>
+<meta charset="utf-8">
+<title>Gradient Descent k ho?</title>
+<style>
+  html, body { margin: 0; background: #05060d; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; transform-origin: 0 0;
+           font-family: 'Inter', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  canvas { position: absolute; left: 0; top: 0; }
+  .t { position: absolute; opacity: 0; }
+  b { font-weight: inherit; color: var(--accent); }
+
+  /* Top half: the explainer. Its text starts below the 220 px the apps cover at the top.
+     Nothing the characters say is written on screen; the band on the join is left blank. */
+  .title { left: 0; width: 1080px; top: 228px; text-align: center; font-family: 'Inter Display', 'Inter', sans-serif;
+           font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -.03em; transform-origin: 50% 50%; }
+  #fade { position: absolute; inset: 0; background: #05060d; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div id="fade"></div>
+</div>
+<script src="../lib/kit.js"></script>
+<script src="sprites.js"></script>
+<script src="video.js"></script>
+</body>
+</html>
