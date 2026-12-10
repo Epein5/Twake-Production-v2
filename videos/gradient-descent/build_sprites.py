@@ -17,23 +17,22 @@ FULL = (62, 0, 716, 576)
 # a turn of several beats by one person has one or two shots.
 SHOTS = [
     ('muji/clip_01.mp4', 0, 68, FULL),                     # the opening: Muji giggling, then his catchphrase
-    ('muji+sere/clip_01.mp4', 0, 57, (14, 94, 600, 482)),  # 2 Muji turned towards Sere, asking him what it is
+    ('muji+sere/clip_01.mp4', 0, 57, (14, 94, 600, 482)),  # 2 Muji turned towards Sere, asking him and saying he knows it already
     ('sere/clip_01.mp4', 20, 156, (74, 0, 700, 563)),      # 3-4 Sere answers him; a dark tree trunk fills the left edge at first, so start past it
-    ('sarki/clip_03.mp4', 0, 65, (280, 0, 478, 384)),      # 5 Sarki is small in this shot: pushed in on him
-    ('sere/clip_06.mp4', 0, 106, (338, 150, 440, 354)),    # 6-7 Sere stands at the right edge: pushed in on him
-    ('sere/clip_07.mp4', 0, 40, (250, 100, 528, 424)),     # 6-7 pushed in, past Muji's hair at the left
-    ('muji/clip_02.mp4', 0, 92, FULL),                     # 8 Muji asks Sere again
-    ('sere/clip_09.mp4', 0, 150, FULL),                    # 9 and Sere answers
-    ('sarki/clip_05.mp4', 0, 37, FULL),                    # 10 Sarki: learning rate 100
-    ('bahun/clip_08.mp4', 0, 54, FULL),                    # 11 Bahun puts him right
-    ('bahun/clip_03.mp4', 6, 36, FULL),                    # 11 the first frames of this clip are blurred
-    ('sere/clip_03.mp4', 0, 80, (248, 150, 530, 426)),     # 12 he is small in this shot: pushed in
-    ('sarki/clip_07.mp4', 0, 42, FULL),                    # 13 Sarki: the bottom means perfect
-    ('sere/clip_02.mp4', 0, 108, (292, 120, 486, 391)),    # 14 he is small and low in this shot: pushed in
-    ('muji/clip_04.mp4', 0, 32, FULL),                     # 15 Muji asks Sere a third time
-    ('sere/clip_09.mp4', 150, 103, FULL),                  # 16 and Sere answers
-    ('sarki/clip_12.mp4', 0, 46, FULL),                    # 17 Sarki and his exam
-    ('sere/clip_05.mp4', 0, 100, (38, 0, 716, 576)),       # 18 Sere's close-up for the last word
+    ('muji/clip_02.mp4', 0, 92, FULL),                     # 5 Muji, sure of himself: random numbers
+    ('sarki/clip_03.mp4', 0, 65, (280, 0, 478, 384)),      # 6-7 Sarki is small in this shot: pushed in on him
+    ('sarki/clip_05.mp4', 0, 37, FULL),                    # 6-7
+    ('muji/clip_03.mp4', 0, 91, (14, 0, 716, 576)),        # 8 Muji asks Sere again
+    ('sere/clip_06.mp4', 0, 106, (338, 150, 440, 354)),    # 9-10 Sere stands at the right edge: pushed in on him
+    ('bahun/clip_08.mp4', 0, 54, FULL),                    # 11 Bahun backs Muji
+    ('sarki/clip_07.mp4', 0, 42, FULL),                    # 12 Sarki goes off
+    ('sarki/clip_12.mp4', 0, 46, FULL),                    # 12
+    ('muji/clip_04.mp4', 0, 32, FULL),                     # 13 Muji asks Sere a third time
+    ('sere/clip_09.mp4', 0, 150, FULL),                    # 14 and Sere answers
+    ('sarki/clip_13.mp4', 0, 72, FULL),                    # 15 Sarki brings back the random tries
+    ('muji+bahun/clip_01.mp4', 20, 42, FULL),              # 16 Muji blames Bahun, both in the frame (Muji walks in by frame 20)
+    ('bahun/clip_03.mp4', 6, 36, FULL),                    # 17 Bahun fires back; the first frames of this clip are blurred
+    ('sarki/clip_10.mp4', 0, 64, FULL),                    # 18 Sarki's last word
 ]
 
 missing = sorted({clip for clip, *_ in SHOTS if not (ASSETS / 'people-hd' / clip).exists()})

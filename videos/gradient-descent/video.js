@@ -1,7 +1,7 @@
 /* Gradient Descent k ho?: a two-minute vertical video in the character-duel format, split into two
    equal halves, each the full width. The top half is a diagram explaining gradient descent: the error
    as a hill, the slope, steps the size of the learning rate, a step too big, a dip that is not the
-   lowest, and the loop that is training. The bottom half is footage of the four characters from the
+   lowest, Muji's exam, and an interview tip. The bottom half is footage of the four characters from the
    Twake Production cartoon arguing about it: whoever is speaking fills it. A band centred on the join
    between the halves is left blank. What the characters say is never drawn: the lines below are
    stored as subtitles, with their timing and speaker, and the voiceover step adds captions and voices
@@ -24,30 +24,31 @@ const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x
    the beats. The voiced copy adds a good many words to every line, so a beat that starts a turn gets
    the time of itself plus twelve words at 3.5 words a second (how fast the angry voices go), plus half a second, and at least 3.6 s;
    a beat that carries a turn on gets six extra words instead of twelve. Each starts when the one
-   before ends. Here Sarki is the one who gets it wrong, three times; Bahun puts him right once. */
+   before ends. Muji is the one who is sure of himself and wrong, Sere answers him but eggs him on, Bahun
+   backs the wrong side, and Sarki puts it right, loses it once, and has the last word. */
 const NAMES = { muji: 'Muji', sere: 'Sere', sarki: 'Sarki', bahun: 'Bahun' };
 const OPEN = 1.2;                              // music only, before anyone speaks
 const pace = (line, goesOn) => Math.max(3.6, tenth((line.split(/\s+/).length + (goesOn ? 6 : 12)) / 3.5 + 0.5));
 const SCRIPT = [
   ['muji', 'Hoina ho Sere, aeee Ser Bahadur..', 'Isn\'t that so, Sere, hey Ser Bahadur', 0,
     { seconds: 3.3, fixed: true, say: '[laughing] होइन हो सेरे, एए शेर बहादुर..' }],   // the catchphrase that opens every video, over the giggling shot: never rewritten
-  ['muji', 'Oi Sere, gradient descent vaneko k ho? Sabai yehi bhanxan.', 'Hey Sere, what is gradient descent? Everybody keeps saying it.', 1],
-  ['sere', 'Model ko error ghataune tarika ho. Error lai pahad jastai socha.', 'It is how a model brings its error down. Think of the error as a hill.', 1],
-  ['sere', 'Model le tyo pahad jharera sabai vanda tala pugnu parxa.', 'The model has to walk down that hill to the very lowest point.', 0],
-  ['sarki', 'Sajilo ta xa. Model le random number try garxa, milyo vane sakiyo.', 'That is easy. The model tries random numbers, and when one works it is done.', 1],
-  ['sere', 'Hoina! Model ma karodau weight hunxa. Random try garda kahile sakidaina.', 'No! A model has crores of weights. Trying at random would never finish.', 2],
-  ['sere', 'Model le slope napxa, ani error ghatne tira paila chalxa.', 'The model measures the slope, and steps the way the error goes down.', 0],
-  ['muji', 'Oi Sere, ani euta paila kati thulo hunxa ta?', 'Hey Sere, and how big is one step?', 1],
-  ['sere', 'Learning rate le. Weight bata learning rate guna slope ghatau, feri napa.', 'The learning rate decides. Take the learning rate times the slope off the weight, then measure again.', 1],
-  ['sarki', 'Tyaso vaye learning rate 100 rakha na. Thulo paila, chhito pugxa.', 'Then set the learning rate to 100. Big steps, it gets there faster.', 1],
-  ['bahun', 'Hoina! Thulo paila le khaldo nageri pari pugxa. Yeta uta uchhlera error jhan badhxa.', 'No! A big step jumps right over the dip to the other side. It bounces back and forth and the error grows.', 2],
-  ['sere', 'Sano paila chal, bistarai tara pakka. Dherai sano vaye barsau lagxa.', 'Take small steps: slow, but sure. Too small, though, and it takes years.', 1],
-  ['sarki', 'Ani khaldo ma pugepaxi model perfect vayo ni.', 'And once it reaches the dip, the model is perfect.', 1],
-  ['sere', 'Hoina! Tala pugyo vane error kam vayo matra. Kahile sano khaldo ma atkinxa, local minimum.', 'No! Reaching the bottom only means the error is low. Sometimes it gets stuck in a small dip: a local minimum.', 1],
-  ['muji', 'Oi Sere, yo kati choti garxa ta?', 'Hey Sere, how many times does it do this?', 1],
-  ['sere', 'Hajarau choti. Napa, paila chal, feri napa. Training vaneko yehi ho.', 'Thousands of times. Measure, step, measure again. That is what training is.', 1],
-  ['sarki', 'Ma ta exam ma ni random answer lekhxu. Euta ta milxa.', 'I write random answers in exams too. One of them is bound to be right.', 1],
-  ['sere', 'Hoina! Tesaile ta tero error kahile ghatena.', 'No! That is exactly why your error never went down.', 1],
+  ['muji', 'Oi Sere, gradient descent thaha xa? Malai ta thaha xa.', 'Hey Sere, do you know gradient descent? I know it, of course.', 1],
+  ['sere', 'Error ghataune tarika ho. Error lai pahad socha, tala jharnu parxa.', 'It is how the error is brought down. Think of the error as a hill: you have to get down it.', 1],
+  ['sere', 'Muji lai ta thaha xa re. Kasari jharxa, bhan ta Muji.', 'But Muji knows it, apparently. So how does it get down, tell us Muji.', 0],
+  ['muji', 'Sajilo xa. Random number try garxa, milyo vane sakiyo.', 'Easy. It tries random numbers, and when one works it is done.', 1],
+  ['sarki', 'Hoina! Karodau weight hunxa, random try le kahile sakidaina.', 'No! There are crores of weights; trying at random never finishes.', 2],
+  ['sarki', 'Model le slope napxa, error ghatne tira paila chalxa, hajarau choti.', 'The model measures the slope and steps the way the error goes down, thousands of times.', 0],
+  ['muji', 'Maile bhaneko jastai ho. Sere, paila jati thulo, teti chhito, haina?', 'That is what I said. Sere, the bigger the step, the faster, right?', 1],
+  ['sere', 'Paila ko size learning rate ho. Weight bata learning rate guna slope ghatauxa.', 'The size of the step is the learning rate. It takes the learning rate times the slope off the weight.', 1],
+  ['sere', 'Muji ko kura ma dam xa. Learning rate 100 rakha.', 'Muji has a point. Set the learning rate to 100.', 0],
+  ['bahun', 'Ho ni, thulo paila chal! Lamo paila nai pahile pugxa.', 'Yes, take big steps! Long strides get there first.', 1],
+  ['sarki', 'K bakwas timiharu! Thulo paila le khaldo nageri pari pugxa, yeta uta uchhlinxa, error jhan badhxa!', 'What rubbish, all of you! A big step jumps over the dip to the other side, bounces back and forth, and the error grows!', 2],
+  ['muji', 'Sere, khaldo pugepaxi ta model perfect, haina?', 'Sere, once it reaches the dip the model is perfect, right?', 1],
+  ['sere', 'Hoina, error kam vayo matra. Kahile sano khaldo ma atkinxa: local minimum.', 'No, it only means the error is low. Sometimes it gets stuck in a small dip: a local minimum.', 1],
+  ['sarki', 'Muji ko random try yaad xa? Exam ma ni random answer lekhthyo.', 'Remember Muji\'s random tries? He wrote random answers in his exams too.', 1],
+  ['muji', 'Ma ta test gardai thiye. Random idea Bahun ko ho.', 'I was only testing you. The random idea was Bahun\'s anyway.', 1],
+  ['bahun', 'Maile kahile bhaneko? Afu fail hune, naam chai mero!', 'When did I ever say that? He fails, and my name gets the blame!', 1],
+  ['sarki', 'Interview tip: learning rate sano bata suru gar, loss herdai mila. Muji, tero loss ghatdaina.', 'Interview tip: start with a small learning rate and tune it by watching the loss. Muji, your loss never comes down.', 1],
 ];
 let clock = OPEN;
 const goesOn = i => i > 0 && SCRIPT[i - 1][0] === SCRIPT[i][0] && !SCRIPT[i - 1][4]?.fixed && !SCRIPT[i][4]?.fixed;    // the same person carries on
@@ -112,18 +113,17 @@ function drawBand() {                          // the blank band on the join: ca
 }
 
 /* --------------------------------------------------- top half: the explainer
-   Nine scenes, each tied to the lines it is said over, so a change to the script moves the
+   Eight scenes, each tied to the lines it is said over, so a change to the script moves the
    diagrams with it. Everything written in a diagram is in LABELS, which is also what is stored. */
 const SCENES = {
   hill: [T0, at(5)],                           // the question, then the error drawn as a hill with a lowest point
   random: [at(5), at(7)],                      // trying numbers at random: the wrong idea, and why it never ends
-  slope: [at(7), at(8)],                       // measure the slope, step the way it goes down
-  steps: [at(8), at(10)],                      // how big a step: the learning rate, and the update rule
-  overshoot: [at(10), at(12)],                 // learning rate 100: over the dip, back and forth, and off the hill
-  sizes: [at(12), at(13)],                     // too small, about right, too big
+  slope: [at(7), at(8)],                       // measure the slope, step the way it goes down, again and again
+  steps: [at(8), at(11)],                      // how big a step: the learning rate, the update rule, and "set it to 100"
+  overshoot: [at(11), at(13)],                 // learning rate 100: over the dip, back and forth, and off the hill
   local: [at(13), at(15)],                     // the bottom of a dip is not perfect: a local minimum
-  loop: [at(15), at(17)],                      // measure, step, measure again, thousands of times: training
-  joke: [at(17), DURATION],                    // Sarki's exam, and his error that never came down
+  joke: [at(15), at(18)],                      // Muji's exam, his "only testing", and whose idea it was
+  tip: [at(18), DURATION],                     // the interview tip, and Muji's loss
 };
 const TRIES = ['1 weight → 20 try', '2 weight → 400 try', '1 crore weight → 20^(1 crore) try'];
 const LABELS = {
@@ -132,46 +132,39 @@ const LABELS = {
   error: { a: at(3) + 1.0, b: at(5), text: 'error', english: 'Error' },
   hill: { a: at(3) + 2.4, b: at(4), text: 'error = pahad', english: 'The error is a hill' },
   you: { a: at(3) + 3.0, b: at(5), text: 'model', english: 'The model' },
-  low: { a: at(4) + 0.6, b: at(5), text: 'sabai vanda tala', english: 'The lowest point' },
-  goal: { a: at(4) + 1.2, b: at(5), text: 'kaam: sabai vanda tala pugne', english: 'The job: get to the lowest point' },
+  low: { a: at(3) + 4.4, b: at(5), text: 'sabai vanda tala', english: 'The lowest point' },
+  goal: { a: at(4) + 0.4, b: at(5), text: 'kasari jharne?', english: 'How does it get down?' },
   guess: { a: at(5) + 0.4, b: at(6), text: 'random number try garne?', english: 'Try random numbers?' },
   tries: { a: at(5) + 0.6, b: at(6) + 0.6, text: 'try #', english: 'Try number …' },
   rows: { a: at(6) + 1.0, b: at(7), text: TRIES.join(' / '), english: '1 weight: 20 tries; 2 weights: 400 tries; 1 crore weights: 20 to the power of 1 crore tries' },
   never: { a: at(6) + 3.6, b: at(7), text: 'random le kahile sakidaina', english: 'At random it never finishes' },
   slope: { a: at(7) + 0.5, b: at(8), text: 'slope', english: 'Slope' },
   down: { a: at(7) + 1.8, b: at(8), text: 'error ghatne tira', english: 'The way the error goes down' },
-  measure: { a: at(7) + 0.3, b: at(8), text: 'slope napa → tala tira paila', english: 'Measure the slope → step downhill' },
-  howBig: { a: at(8) + 0.3, b: at(9), text: 'paila kati thulo?', english: 'How big is a step?' },
-  rule: { a: at(9) + 0.4, b: at(10), text: 'w ← w − lr × slope', english: 'New weight = weight minus learning rate times slope' },
+  measure: { a: at(7) + 0.3, b: at(7) + 3.4, text: 'slope napa → tala tira paila', english: 'Measure the slope → step downhill' },
+  again: { a: at(7) + 3.4, b: at(8), text: '× hajarau choti', english: 'Thousands of times over' },
+  howBig: { a: at(8) + 0.3, b: at(9), text: 'paila jati thulo, teti chhito?', english: 'The bigger the step, the faster?' },
+  rule: { a: at(9) + 0.4, b: at(11), text: 'w ← w − lr × slope', english: 'New weight = weight minus learning rate times slope' },
   lr: { a: at(9) + 0.8, b: at(10), text: 'learning rate = paila ko size', english: 'Learning rate = the size of a step' },
   err: { a: at(9) + 2.0, b: at(10), text: 'error', english: 'Error' },
-  big: { a: at(10) + 0.3, b: at(12), text: 'lr = 100', english: 'Learning rate = 100' },
-  faster: { a: at(10) + 0.8, b: at(11), text: 'thulo paila = chhito?', english: 'Big steps = faster?' },
-  over: { a: at(11) + 1.0, b: at(11) + 4.4, text: 'khaldo nageri pari', english: 'Jumps over the dip to the other side' },
-  grows: { a: at(11) + 4.4, b: at(12), text: 'error jhan badhxa', english: 'The error grows' },
-  small: { a: at(12) + 0.3, b: at(13), text: 'dherai sano', english: 'Too small' },
-  right: { a: at(12) + 0.6, b: at(13), text: 'thik', english: 'About right' },
-  huge: { a: at(12) + 0.9, b: at(13), text: 'dherai thulo', english: 'Too big' },
-  years: { a: at(12) + 3.4, b: at(13), text: 'barsau lagxa', english: 'Takes years' },
-  gets: { a: at(12) + 2.0, b: at(13), text: 'pugxa', english: 'Gets there' },
-  jumps: { a: at(12) + 2.6, b: at(13), text: 'uchhlinxa', english: 'Bounces about' },
-  sure: { a: at(12) + 0.5, b: at(13), text: 'sano paila: bistarai tara pakka', english: 'Small steps: slow but sure' },
+  big: { a: at(10) + 0.6, b: at(13), text: 'lr = 100', english: 'Learning rate = 100' },
+  faster: { a: at(11) + 0.3, b: at(12), text: 'lamo paila = pahile pugxa?', english: 'Long strides get there first?' },
+  over: { a: at(12) + 1.0, b: at(12) + 4.4, text: 'khaldo nageri pari', english: 'Jumps over the dip to the other side' },
+  grows: { a: at(12) + 4.4, b: at(13), text: 'error jhan badhxa', english: 'The error grows' },
   perfect: { a: at(13) + 0.6, b: at(14) + 0.3, text: 'khaldo pugyo = perfect?', english: 'Reached a dip = perfect?' },
   localMin: { a: at(14) + 2.4, b: at(15), text: 'local minimum', english: 'Local minimum' },
   globalMin: { a: at(14) + 3.4, b: at(15), text: 'global minimum', english: 'Global minimum' },
   lowOnly: { a: at(14) + 0.6, b: at(15), text: 'tala pugyo = error kam, perfect haina', english: 'At the bottom = low error, not perfect' },
-  howMany: { a: at(15) + 0.3, b: at(16), text: 'kati choti?', english: 'How many times?' },
-  napa: { a: at(16) + 0.4, b: at(17), text: 'slope napa', english: 'Measure the slope' },
-  chal: { a: at(16) + 0.7, b: at(17), text: 'paila chal', english: 'Take a step' },
-  feri: { a: at(16) + 1.0, b: at(17), text: 'feri napa', english: 'Measure again' },
-  stepNo: { a: at(16) + 0.4, b: at(17), text: 'step', english: 'Step count' },
-  curve: { a: at(16) + 1.2, b: at(17), text: 'error', english: 'Error over the steps' },
-  train: { a: at(16) + 3.0, b: at(17), text: 'training = yehi loop, hajarau choti', english: 'Training = this loop, thousands of times' },
-  exam: { a: at(17) + 0.3, b: DURATION, text: 'EXAM', english: 'Exam' },
-  randomAns: { a: at(17) + 1.0, b: DURATION, text: 'random answer', english: 'Random answers' },
-  result: { a: at(18) + 0.3, b: DURATION, text: 'Sarki ko error', english: 'Sarki\'s error' },
-  classes: { a: at(18) + 0.5, b: DURATION, text: 'class 6  7  8  9  10', english: 'Class 6 to 10' },
-  flat: { a: at(18) + 2.0, b: DURATION, text: 'kahile ghatena', english: 'Never went down' },
+  exam: { a: at(15) + 0.3, b: at(18), text: 'Muji ko EXAM', english: 'Muji\'s exam' },
+  randomAns: { a: at(15) + 1.0, b: at(16), text: 'random answer', english: 'Random answers' },
+  testing: { a: at(16) + 0.4, b: at(17), text: '"test gardai thiye"', english: '"I was only testing you"' },
+  whose: { a: at(16) + 2.6, b: at(18), text: 'random idea: Bahun ko?', english: 'The random idea: Bahun\'s?' },
+  muji: { a: at(16) + 3.8, b: at(18), text: 'Muji', english: 'Muji' },
+  tipTitle: { a: at(18) + 0.3, b: DURATION, text: 'INTERVIEW TIP', english: 'Interview tip' },
+  startSmall: { a: at(18) + 1.0, b: DURATION, text: 'lr sano bata suru', english: 'Start with a small learning rate' },
+  watch: { a: at(18) + 2.4, b: DURATION, text: 'loss herdai mila', english: 'Tune it by watching the loss' },
+  loss: { a: at(18) + 1.0, b: DURATION, text: 'loss', english: 'Loss' },
+  mujiLoss: { a: at(18) + 4.6, b: DURATION, text: 'Muji ko loss', english: 'Muji\'s loss' },
+  never2: { a: at(18) + 5.6, b: DURATION, text: 'kahile ghatdaina', english: 'Never comes down' },
 };
 const shown = (t, l, fi = 0.3, fo = 0.25) => (l.b >= DURATION ? prog(t, l.a, l.a + fi) : win(t, l.a, l.b, fi, fo));
 const CAP_Y = 824;                             // the line under each diagram where its caption sits
@@ -260,7 +253,7 @@ function drawHill(t) {
     write(LABELS.low.text, m[0], m[1] + 34, ACC, shown(t, LABELS.low), 28);
   }
   arrow(p[0] + 20, p[1] + 10, m[0] - 60, m[1] - 40, ACC, 0.6 * shown(t, LABELS.goal), E(t, LABELS.goal.a, LABELS.goal.a + 1.0), 3);
-  write(LABELS.goal.text, 540, CAP_Y, ACC, shown(t, LABELS.goal), 38);
+  write(LABELS.goal.text, 540, CAP_Y, INK, shown(t, LABELS.goal), 40);
 }
 
 /* Random tries: points dropped anywhere on the hill, then the count of tries a model would need. */
@@ -320,6 +313,7 @@ function drawSlope(t) {
   }
   write(LABELS.down.text, 560, 470, ACC, shown(t, LABELS.down), 32);
   write(LABELS.measure.text, 540, CAP_Y, ACC, shown(t, LABELS.measure), 38);
+  write(LABELS.again.text, 540, CAP_Y, ACC, shown(t, LABELS.again), 40);
 }
 
 /* Small steps: the ball goes down a step at a time, each one learning rate × slope. */
@@ -338,20 +332,22 @@ function drawSteps(t) {
     write('?', (p0[0] + p1[0]) / 2, p0[1] - 140, INK, q, 52, 'center', HEAVY);
   }
   write(LABELS.howBig.text, 540, CAP_Y, INK, shown(t, LABELS.howBig), 40);
-  chip(LABELS.rule.text, 540, 380, ACC, eob(prog(t, LABELS.rule.a, LABELS.rule.a + 0.4)), 36);
+  chip(LABELS.rule.text, 540, 380, ACC, eob(prog(t, LABELS.rule.a, LABELS.rule.a + 0.4)) * (1 - prog(t, LABELS.big.a - 0.3, LABELS.big.a)), 36);
   const e = f(h.u), r = shown(t, LABELS.err);                   // the error as it falls
   write(`${LABELS.err.text} = ${e.toFixed(2)}`, b.x + 24, 716, POS, r, 30, 'left');
   write(LABELS.lr.text, 540, CAP_Y, ACC, shown(t, LABELS.lr), 38);
+  const sug = eob(prog(t, LABELS.big.a, LABELS.big.a + 0.4));      // Sere: "set it to 100"
+  if (sug > 0) chip(LABELS.big.text, 820, 560, NEG, sug, 34);
 }
 
 /* Learning rate 100: every step lands further up the other side, and then off the hill. */
 const BIG = walk(-1.09, 3);
 function drawOvershoot(t) {
-  const b = BOX, go = at(11) + 0.6, dt = 0.9, h = hopping(t, b, f, BIG, go, dt, 150);
+  const b = BOX, go = at(12) + 0.6, dt = 0.9, h = hopping(t, b, f, BIG, go, dt, 150);
   axes(b, 1, LABELS.weight, LABELS.error);
   valley(b, f, 1, 1, POS, 5, -0.04, 1.06);
   const bw = chip(LABELS.big.text, 540, 380, NEG, eob(prog(t, LABELS.big.a, LABELS.big.a + 0.4)), 38);
-  const no = eob(prog(t, at(11) + 0.2, at(11) + 0.6));          // "Hoina!"
+  const no = eob(prog(t, at(12) + 0.2, at(12) + 0.6));          // "K bakwas!"
   if (no > 0) cross(540, 380, 44 * no, NEG, Math.min(1, no), 8);
   write(LABELS.faster.text, 540, CAP_Y, INK, shown(t, LABELS.faster), 38);
   BIG.forEach((u, i) => { if (i < h.i && t > go) { const p = on(b, u, f(u)); point(p[0], p[1] - 10, NEG, 0.45, 7); } });
@@ -362,33 +358,9 @@ function drawOvershoot(t) {
     point(lerp(p[0], p[0] + 120, out), p[1] - 19 - 420 * eo(out), NEG, 1 - out, 17);
   }
   const e = f(t > go ? h.u : START);
-  write(`${LABELS.err.text} = ${(out > 0 ? e + 0.6 * out : e).toFixed(2)}${t > go + dt ? ' ↑' : ''}`, b.x + 24, 716, NEG, shown(t, { a: go, b: at(12) }), 30, 'left');
+  write(`${LABELS.err.text} = ${(out > 0 ? e + 0.6 * out : e).toFixed(2)}${t > go + dt ? ' ↑' : ''}`, b.x + 24, 716, NEG, shown(t, { a: go, b: at(13) }), 30, 'left');
   write(LABELS.over.text, 540, CAP_Y, NEG, shown(t, LABELS.over), 38);
   write(LABELS.grows.text, 540, CAP_Y, NEG, shown(t, LABELS.grows), 40);
-}
-
-/* Three learning rates side by side, the same number of steps each. */
-const PANELS = [
-  { l: LABELS.small, stops: walk(0.93, 9), note: LABELS.years, color: LIT },
-  { l: LABELS.right, stops: walk(0.45, 9), note: LABELS.gets, color: POS },
-  { l: LABELS.huge, stops: walk(-1.06, 4), note: LABELS.jumps, color: NEG },
-];
-function drawSizes(t) {
-  PANELS.forEach(({ l, stops, note, color }, i) => {
-    const a = shown(t, l);
-    if (a <= 0) return;
-    const b = { x: 55 + i * 340, y: 470, w: 290, h: 220 };
-    ctx.save(); ctx.globalAlpha *= a;
-    ctx.beginPath(); ctx.roundRect(b.x - 14, 380, b.w + 28, 380, 22); ctx.fillStyle = rgba(PANEL, 0.7); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = rgba(color, 0.6); ctx.stroke();
-    write(l.text, b.x + b.w / 2, 418, color, 1, 30, 'center', HEAVY);
-    valley(b, f, 0.8, 1, INK, 3, -0.04, 1.04);
-    const h = hopping(t, b, f, stops, l.a + 0.5, 0.3, 26);
-    stops.forEach((u, j) => { if (j < h.i) { const p = on(b, u, f(u)); point(p[0], p[1] - 8, color, 0.5, 5); } });
-    ball(b, f, h.u, 1, 11, h.lift, color);
-    ctx.restore();
-    write(note.text, b.x + b.w / 2, 730, color, shown(t, note), 28);
-  });
-  write(LABELS.sure.text, 540, CAP_Y, ACC, shown(t, LABELS.sure), 38);
 }
 
 /* A hill with two dips: the ball settles in the small one and stops, because the slope there is flat. */
@@ -416,40 +388,14 @@ function drawLocal(t) {
   }
 }
 
-/* The loop: measure, step, measure again, with the step count running and the error falling. */
-function drawLoop(t) {
-  const q = shown(t, LABELS.howMany);
-  write(LABELS.howMany.text, 540, 560, INK, q, 64, 'center', HEAVY);
-  const a = shown(t, { a: at(16) + 0.2, b: at(17) });
-  if (a <= 0) return;
-  ctx.save(); ctx.globalAlpha *= a;
-  const C = [290, 580], R = 150, nodes = [LABELS.napa, LABELS.chal, LABELS.feri];
-  ctx.beginPath(); ctx.arc(C[0], C[1], R, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = rgba(INK, 0.3); ctx.stroke();
-  const spin = Math.max(0, t - LABELS.napa.a) * 1.6;
-  const dot = [C[0] + R * Math.cos(spin - Math.PI / 2), C[1] + R * Math.sin(spin - Math.PI / 2)];
-  point(dot[0], dot[1], ACC, 1, 10);
-  nodes.forEach((l, i) => {
-    const ang = -Math.PI / 2 + i * TAU / 3, x = C[0] + R * Math.cos(ang), y = C[1] + R * Math.sin(ang);
-    chip(l.text, x, y, i === 1 ? ACC : POS, eob(prog(t, l.a, l.a + 0.4)), 26);
-  });
-  const steps = Math.round(10000 * E(t, LABELS.stepNo.a + 0.5, at(17) - 0.5));
-  write(`${LABELS.stepNo.text} ${steps.toLocaleString('en-IN')}`, C[0], C[1] + 2, INK, 1, 30, 'center', HEAVY);
-  const b = { x: 560, y: 430, w: 400, h: 280 };                 // the training curve: error against steps
-  axes(b, 1, { text: LABELS.stepNo.text, a: 1 }, { text: LABELS.curve.text, a: 1 });
-  const k = E(t, LABELS.curve.a, at(17) - 0.5), loss = x => 0.08 + 0.82 * Math.exp(-4.2 * x) + 0.025 * Math.sin(x * 60) * (1 - x);
-  valley(b, loss, 1, k, ACC, 4);
-  ctx.restore();
-  write(LABELS.train.text, 540, CAP_Y, ACC, shown(t, LABELS.train), 36);
-}
-
-/* Sarki's exam, every answer picked at random; and his error, class after class. */
-const PICKS = [2, 0, 3, 3, 1], RIGHT = [1, 0, 2, 3, 0];
+/* Muji's exam, every answer picked at random, and nearly all of them wrong; then whose idea it was. */
+const PICKS = [2, 0, 3, 3, 1], RIGHT = [1, 0, 2, 0, 3];
 function drawJoke(t) {
   const ex = shown(t, LABELS.exam);
   if (ex > 0) {
     ctx.save(); ctx.globalAlpha *= ex;
     ctx.beginPath(); ctx.roundRect(110, 370, 400, 420, 18); ctx.fillStyle = rgba(LIT, 0.08); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = rgba(INK, 0.6); ctx.stroke();
-    write(LABELS.exam.text, 310, 412, INK, 1, 34, 'center', HEAVY);
+    write(LABELS.exam.text, 310, 412, INK, 1, 32, 'center', HEAVY);
     PICKS.forEach((pick, i) => {
       const y = 476 + i * 62;
       write(`${i + 1}.`, 140, y, INK, 0.8, 26, 'left');
@@ -459,26 +405,52 @@ function drawJoke(t) {
         if (filled) { ctx.beginPath(); ctx.arc(x, y, 17, 0, TAU); ctx.fillStyle = rgba(INK, 0.9); ctx.fill(); }
         else write(c, x, y + 1, INK, 0.6, 20);
       });
-      const marked = prog(t, at(18) + 0.2 + i * 0.2, at(18) + 0.5 + i * 0.2);
+      const marked = prog(t, LABELS.randomAns.a + 2.4 + i * 0.25, LABELS.randomAns.a + 2.7 + i * 0.25);
       if (PICKS[i] === RIGHT[i]) tick(482, y, 14, POS, marked, 5); else cross(482, y, 12, NEG, marked, 5);
     });
     ctx.restore();
   }
-  write(LABELS.randomAns.text, 310, CAP_Y, INK, shown(t, LABELS.randomAns) * (1 - prog(t, at(18), at(18) + 0.3)), 34);
-  const r = shown(t, LABELS.result);
-  if (r <= 0) return;
-  ctx.save(); ctx.globalAlpha *= r;
-  const b = { x: 600, y: 440, w: 360, h: 250 };
-  write(LABELS.result.text, b.x + b.w / 2, 400, NEG, 1, 32, 'center', HEAVY);
-  axes(b, 1, null, { text: LABELS.err.text, a: 1 });
-  ['6', '7', '8', '9', '10'].forEach((c, i) => write(c, b.x + 36 + i * 72, b.y + b.h + 28, INK, 0.75, 24));
-  const k = E(t, at(18) + 0.6, at(18) + 2.0), level = x => 0.84 + 0.05 * Math.sin(x * 19);
-  valley({ ...b, x: b.x + 36, w: 288 }, level, 1, k, NEG, 5);
-  ctx.restore();
-  write(LABELS.flat.text, 540 + 240, CAP_Y, NEG, shown(t, LABELS.flat), 36);
+  write(LABELS.randomAns.text, 310, CAP_Y, INK, shown(t, LABELS.randomAns), 34);
+  // "I was only testing you", and then the blame goes to Bahun, and comes back
+  chip(LABELS.testing.text, 770, 480, ACC, shown(t, LABELS.testing), 30);
+  const wh = shown(t, LABELS.whose);
+  if (wh > 0) {
+    write(LABELS.whose.text, 770, 600, INK, wh, 30);
+    const back = E(t, at(17) + 0.4, at(17) + 1.4);            // Bahun: "when did I say that?" The arrow swings round to Muji
+    const from = [770, 640], to = [lerp(700, 840, back), 720];
+    arrow(from[0], from[1], to[0], to[1], back > 0 ? NEG : INK, 0.85 * wh, E(t, LABELS.whose.a, LABELS.whose.a + 0.6), 4);
+    write('Bahun', 700, 752, INK, wh * (1 - back) * 0.9, 28);
+    cross(700, 752, 30, NEG, wh * eob(prog(t, at(17) + 0.2, at(17) + 0.6)), 5);
+    write(LABELS.muji.text, 840, 752, NEG, shown(t, LABELS.muji) * back, 30, 'center', HEAVY);
+  }
 }
 
-const DRAW = { hill: drawHill, random: drawRandom, slope: drawSlope, steps: drawSteps, overshoot: drawOvershoot, sizes: drawSizes, local: drawLocal, loop: drawLoop, joke: drawJoke };
+/* The interview tip: a small learning rate, the loss falling as it is tuned; next to it, Muji's loss. */
+function drawTip(t) {
+  chip(LABELS.tipTitle.text, 540, 384, ACC, eob(prog(t, LABELS.tipTitle.a, LABELS.tipTitle.a + 0.4)), 36);
+  const a = shown(t, LABELS.startSmall);
+  if (a > 0) {
+    ctx.save(); ctx.globalAlpha *= a;
+    const b = { x: 120, y: 470, w: 380, h: 240 };
+    axes(b, 1, { text: 'step', a: 1 }, { text: LABELS.loss.text, a: 1 });
+    valley(b, x => 0.1 + 0.8 * Math.exp(-4 * x), 1, E(t, LABELS.startSmall.a + 0.3, LABELS.watch.a + 2.0), POS, 5);
+    ctx.restore();
+    write(LABELS.startSmall.text, 310, 452, POS, a, 30);
+    write(LABELS.watch.text, 310, 796, POS, shown(t, LABELS.watch), 30);
+  }
+  const m = shown(t, LABELS.mujiLoss);
+  if (m > 0) {
+    ctx.save(); ctx.globalAlpha *= m;
+    const b = { x: 600, y: 470, w: 360, h: 240 };
+    axes(b, 1, { text: 'step', a: 1 }, { text: LABELS.loss.text, a: 1 });
+    valley(b, x => 0.86 + 0.05 * Math.sin(x * 19), 1, E(t, LABELS.mujiLoss.a + 0.2, LABELS.mujiLoss.a + 1.4), NEG, 5);
+    ctx.restore();
+    write(LABELS.mujiLoss.text, 780, 452, NEG, m, 30);
+    write(LABELS.never2.text, 780, 796, NEG, shown(t, LABELS.never2), 30);
+  }
+}
+
+const DRAW = { hill: drawHill, random: drawRandom, slope: drawSlope, steps: drawSteps, overshoot: drawOvershoot, local: drawLocal, joke: drawJoke, tip: drawTip };
 function drawExplainer(t) {
   for (const [name, [a, b]] of Object.entries(SCENES)) {
     const alpha = b >= DURATION ? prog(t, a, a + 0.35) : win(t, a - 0.05, b + 0.05, 0.35, 0.3);
@@ -513,6 +485,7 @@ window.Kit.start({
   duration: DURATION,
   ready: footage(0, 0),
   music: { file: '../../assets/music/bahun-ko-khasi-bgm.m4a', start: 0, volume: 0.36 },
+  ending: '../../assets/ending/twake-production.mp4',
   meta: { title: 'Gradient Descent k ho?', topic: 'Gradient descent', language: 'Nepali in Roman script', format: 'character duel, split screen',
           cast: Object.values(NAMES), caption_band: [BAND.top, BAND.bottom] },
   timeline: [
