@@ -13,7 +13,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 
 ## December 2026
 
-- [ ] Thu 10 Dec: `gradient-descent`: Gradient descent. Wrong: the model tries random numbers until one works. Right: it measures which way the error goes down and takes small steps that way; too big a step overshoots.
+- [x] Thu 10 Dec: `gradient-descent`: Gradient descent. Wrong: the model tries random numbers until one works. Right: it measures which way the error goes down and takes small steps that way; too big a step overshoots.
 - [ ] Fri 11 Dec: `tokenization`: Tokens in language models. Wrong: the model reads letters, or whole words. Right: text is cut into tokens, pieces of words with numbers; that is why it miscounts letters.
 - [ ] Sat 12 Dec: `dns`: How DNS works. Wrong: the browser knows every website's address. Right: it asks a chain of servers (resolver, root, .com, the site's own) and caches the answer.
 - [ ] Sun 13 Dec: `hallucination`: Why language models make things up. Wrong: the model looks facts up in a database. Right: it predicts likely next tokens, so a fluent wrong answer can score high; RAG grounds it.
