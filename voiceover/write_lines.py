@@ -3,10 +3,12 @@
 
     python3 voiceover/write_lines.py vector-embeddings lines.json            check the lines, then store them
     python3 voiceover/write_lines.py vector-embeddings lines.json --check    only check them
+    python3 voiceover/write_lines.py vector-embeddings --plan                print what each line is asked for, before writing
     python3 voiceover/write_lines.py vector-embeddings --clear               remove them: the model writes the lines again
 
 lines.json is a list of {"n": 2, "caption": "...", "say": "..."}: one entry for every subtitle line of the video but the
-fixed ones, numbered from 1 in the order they are spoken. "caption" is the line in Roman letters as shown on screen, "say"
+fixed ones, numbered from 1 in the order they are spoken. --plan prints, for each of those lines, the original, who it is
+said to ("to"), its word limits, the three names dealt to it ("pick") and its marks (comeback, signature, joke, curse). "caption" is the line in Roman letters as shown on screen, "say"
 the same words in Devanagari for the voice, optionally starting with a mood cue such as [laughing]. The lines are checked
 with the same rules as the model's (prompt.md, settings.json), and each rule a line breaks is printed. They are stored in
 public.written_lines, tied to the line each one rewrites; when the script changes, run.py stops using them.
@@ -26,7 +28,7 @@ AUTHOR = 'claude'
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     flags = {a for a in sys.argv[1:] if a.startswith('--')}
-    if not args or flags - {'--check', '--clear'} or (len(args) != 2 and '--clear' not in flags):
+    if not args or flags - {'--check', '--clear', '--plan'} or len(args) != (1 if flags & {'--clear', '--plan'} else 2):
         raise SystemExit(__doc__)
     name = args[0]
     found = run.supabase('GET', f'/rest/v1/videos?slug=eq.{name}&select=id')
@@ -40,6 +42,9 @@ def main():
         return
     rows = run.supabase('GET', f"/rest/v1/video_segments?video_id=eq.{video['id']}&kind=eq.caption&order=start_seconds")
     lines = run.script(name, rows)
+    if '--plan' in flags:
+        print(json.dumps([l['ask'] for l in lines if not l['fixed']], ensure_ascii=False, indent=1))
+        return
     given = {int(x['n']): x for x in json.loads(pathlib.Path(args[1]).read_text())}
     missing = [l['n'] for l in lines if not l['fixed'] and l['n'] not in given]
     if missing:
