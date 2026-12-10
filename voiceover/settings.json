@@ -22,7 +22,7 @@
   "max_pause": 0.25,
   "music_under_voice": 0.6,
   "loudness_lufs": -14,
-  "noise": {"color": "pink", "db": -42},
+  "noise": {"color": "pink", "db": -37},
   "voices": {
     "Muji": {
       "spoken": "मुजी",
