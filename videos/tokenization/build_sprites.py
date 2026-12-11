@@ -32,7 +32,7 @@ SHOTS = [
     ('sere/clip_05.mp4', 0, 100, (38, 0, 716, 576)),       # 13 Sere brings back the A, B, C
     ('muji+sere/clip_02.mp4', 0, 68, (14, 0, 716, 576)),  # 14 Muji blames Sere, both in the frame; Muji is at the left edge
     ('bahun/clip_15.mp4', 0, 43, FULL),                    # 15 Bahun piles in
-    ('sarki/clip_08.mp4', 0, 116, FULL),                   # 16 Sarki's last word
+    ('sarki/clip_08.mp4', 0, 52, FULL),                    # 16 Sarki's last word; he turns away after frame 52
 ]
 
 missing = sorted({clip for clip, *_ in SHOTS if not (ASSETS / 'people-hd' / clip).exists()})
