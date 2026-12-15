@@ -18,7 +18,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Sat 12 Dec: `dns`: How DNS works. Wrong: the browser knows every website's address. Right: it asks a chain of servers (resolver, root, .com, the site's own) and caches the answer.
 - [x] Sun 13 Dec: `hallucination`: Why language models make things up. Wrong: the model looks facts up in a database. Right: it predicts likely next tokens, so a fluent wrong answer can score high; RAG grounds it.
 - [x] Mon 14 Dec: `database-index`: Database indexes. Wrong: an index makes everything faster, so index every column. Right: it is a sorted lookup like a book's index; reads get fast, writes get slower and it takes space.
-- [ ] Tue 15 Dec: `attention`: Attention in transformers. Wrong: the model reads one word at a time and forgets the start. Right: every word looks at every other word and weighs which ones matter for it.
+- [x] Tue 15 Dec: `attention`: Attention in transformers. Wrong: the model reads one word at a time and forgets the start. Right: every word looks at every other word and weighs which ones matter for it.
 - [ ] Wed 16 Dec: `load-balancer`: Load balancers. Wrong: buy one huge server for all the traffic. Right: many servers behind a balancer that spreads requests and skips the dead ones.
 - [ ] Thu 17 Dec: `llm-temperature`: Temperature in language models. Wrong: high temperature makes the model smarter. Right: it flattens the odds of the next token, so the output gets more random, not more correct.
 - [ ] Fri 18 Dec: `docker`: Docker containers. Wrong: a container is a full virtual machine. Right: it shares the host's kernel and packs only the app and its libraries, so it starts in seconds.
