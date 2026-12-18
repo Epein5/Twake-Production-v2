@@ -21,7 +21,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Tue 15 Dec: `attention`: Attention in transformers. Wrong: the model reads one word at a time and forgets the start. Right: every word looks at every other word and weighs which ones matter for it.
 - [x] Wed 16 Dec: `load-balancer`: Load balancers. Wrong: buy one huge server for all the traffic. Right: many servers behind a balancer that spreads requests and skips the dead ones.
 - [x] Thu 17 Dec: `llm-temperature`: Temperature in language models. Wrong: high temperature makes the model smarter. Right: it flattens the odds of the next token, so the output gets more random, not more correct.
-- [ ] Fri 18 Dec: `docker`: Docker containers. Wrong: a container is a full virtual machine. Right: it shares the host's kernel and packs only the app and its libraries, so it starts in seconds.
+- [x] Fri 18 Dec: `docker`: Docker containers. Wrong: a container is a full virtual machine. Right: it shares the host's kernel and packs only the app and its libraries, so it starts in seconds.
 - [ ] Sat 19 Dec: `backpropagation`: Backpropagation. Wrong: the network is told the right weights. Right: the error is passed backwards layer by layer, and each weight is nudged by how much it caused.
 - [ ] Sun 20 Dec: `jwt`: JWT login tokens. Wrong: the token is encrypted, so put the password in it. Right: it is only signed, and anyone can read it; the signature proves nobody changed it.
 - [ ] Mon 21 Dec: `big-o`: Big-O notation. Wrong: it is the time a program takes in seconds. Right: it is how the work grows as the input grows; O(n²) blows up where O(log n) barely moves.
