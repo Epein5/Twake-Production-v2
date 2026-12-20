@@ -23,7 +23,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Thu 17 Dec: `llm-temperature`: Temperature in language models. Wrong: high temperature makes the model smarter. Right: it flattens the odds of the next token, so the output gets more random, not more correct.
 - [x] Fri 18 Dec: `docker`: Docker containers. Wrong: a container is a full virtual machine. Right: it shares the host's kernel and packs only the app and its libraries, so it starts in seconds.
 - [x] Sat 19 Dec: `backpropagation`: Backpropagation. Wrong: the network is told the right weights. Right: the error is passed backwards layer by layer, and each weight is nudged by how much it caused.
-- [ ] Sun 20 Dec: `jwt`: JWT login tokens. Wrong: the token is encrypted, so put the password in it. Right: it is only signed, and anyone can read it; the signature proves nobody changed it.
+- [x] Sun 20 Dec: `jwt`: JWT login tokens. Wrong: the token is encrypted, so put the password in it. Right: it is only signed, and anyone can read it; the signature proves nobody changed it.
 - [ ] Mon 21 Dec: `big-o`: Big-O notation. Wrong: it is the time a program takes in seconds. Right: it is how the work grows as the input grows; O(n²) blows up where O(log n) barely moves.
 - [ ] Tue 22 Dec: `dropout`: Dropout. Wrong: switching neurons off at random breaks the network. Right: it stops neurons leaning on each other, so the model generalises; all are back on at test time.
 - [ ] Wed 23 Dec: `hash-table`: Hash tables. Wrong: finding a name means checking the list one by one. Right: a hash function turns the key into a slot number, so lookup is instant; collisions share a slot.
