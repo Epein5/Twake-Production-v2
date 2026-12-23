@@ -26,7 +26,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Sun 20 Dec: `jwt`: JWT login tokens. Wrong: the token is encrypted, so put the password in it. Right: it is only signed, and anyone can read it; the signature proves nobody changed it.
 - [ ] Mon 21 Dec: `big-o`: Big-O notation. Wrong: it is the time a program takes in seconds. Right: it is how the work grows as the input grows; O(n²) blows up where O(log n) barely moves.
 - [x] Tue 22 Dec: `dropout`: Dropout. Wrong: switching neurons off at random breaks the network. Right: it stops neurons leaning on each other, so the model generalises; all are back on at test time.
-- [ ] Wed 23 Dec: `hash-table`: Hash tables. Wrong: finding a name means checking the list one by one. Right: a hash function turns the key into a slot number, so lookup is instant; collisions share a slot.
+- [x] Wed 23 Dec: `hash-table`: Hash tables. Wrong: finding a name means checking the list one by one. Right: a hash function turns the key into a slot number, so lookup is instant; collisions share a slot.
 - [ ] Thu 24 Dec: `fine-tuning`: Fine-tuning versus prompting. Wrong: to teach the model your shop's facts, retrain it. Right: facts go in the prompt or through retrieval; fine-tuning changes style and habits.
 - [ ] Fri 25 Dec: `cdn`: CDNs. Wrong: every user downloads from the one server in America. Right: copies sit on servers near users, so pages load from close by.
 - [ ] Sat 26 Dec: `k-means`: K-means clustering. Wrong: someone labels every point first. Right: pick k centres, give each point to the nearest, move centres to the middle, repeat until nothing moves.
