@@ -30,7 +30,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Thu 24 Dec: `fine-tuning`: Fine-tuning versus prompting. Wrong: to teach the model your shop's facts, retrain it. Right: facts go in the prompt or through retrieval; fine-tuning changes style and habits.
 - [x] Fri 25 Dec: `cdn`: CDNs. Wrong: every user downloads from the one server in America. Right: copies sit on servers near users, so pages load from close by.
 - [x] Sat 26 Dec: `k-means`: K-means clustering. Wrong: someone labels every point first. Right: pick k centres, give each point to the nearest, move centres to the middle, repeat until nothing moves.
-- [ ] Sun 27 Dec: `rate-limiting`: Rate limiting. Wrong: block anyone who sends lots of requests, forever. Right: a token bucket lets each client so many requests a second and refills.
+- [x] Sun 27 Dec: `rate-limiting`: Rate limiting. Wrong: block anyone who sends lots of requests, forever. Right: a token bucket lets each client so many requests a second and refills.
 - [ ] Mon 28 Dec: `softmax`: Softmax. Wrong: the biggest score just wins and the rest are thrown away. Right: softmax turns all the scores into probabilities that add up to one.
 - [ ] Tue 29 Dec: `message-queue`: Message queues. Wrong: the shop should send the email before answering the customer. Right: put the job on a queue and let a worker do it later; nothing is lost if it crashes.
 - [ ] Wed 30 Dec: `precision-recall`: Precision and recall. Wrong: 99% accuracy means the model is great. Right: with rare cases a model that always says no is 99% accurate; precision and recall show it.
