@@ -285,7 +285,7 @@ function drawFlow(t) {
 function drawCard(t) {
   const a = shown(t, LABELS.cardL), go = E(t, at(6) + 1.0, at(6) + 1.7), dead = E(t, LABELS.expires.a - 0.2, LABELS.expires.a + 0.3), open = E(t, at(6) + 1.8, at(6) + 2.3) * (1 - dead);
   ['101', '102', '103', '104', '105'].forEach((n, i) => door(DX(i), 484, n, i === 1 ? open : 0, a));
-  card(lerp(540, DX(1), go), lerp(760, 716, go), 1, ACC, a * prog(t, at(6) + 0.4, at(6) + 0.8), '102', dead);
+  card(lerp(540, DX(1), go), 716, 1, ACC, a * prog(t, at(6) + 0.4, at(6) + 0.8), '102', dead);
   // its time running out
   const left = 1 - prog(t, at(6) + 0.6, LABELS.expires.a);
   ctx.beginPath(); ctx.arc(860, 722, 40, 0, TAU); ctx.lineWidth = 9; ctx.strokeStyle = rgba(INK, 0.2 * a); ctx.stroke();
