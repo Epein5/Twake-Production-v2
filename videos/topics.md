@@ -34,7 +34,7 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Mon 28 Dec: `softmax`: Softmax. Wrong: the biggest score just wins and the rest are thrown away. Right: softmax turns all the scores into probabilities that add up to one.
 - [x] Tue 29 Dec: `message-queue`: Message queues. Wrong: the shop should send the email before answering the customer. Right: put the job on a queue and let a worker do it later; nothing is lost if it crashes.
 - [x] Wed 30 Dec: `precision-recall`: Precision and recall. Wrong: 99% accuracy means the model is great. Right: with rare cases a model that always says no is 99% accurate; precision and recall show it.
-- [ ] Thu 31 Dec: `oauth`: OAuth login. Wrong: "Log in with Google" gives the app your Google password. Right: Google hands the app a limited token, and you can take it back.
+- [x] Thu 31 Dec: `oauth`: OAuth login. Wrong: "Log in with Google" gives the app your Google password. Right: Google hands the app a limited token, and you can take it back.
 
 ## Later
 
