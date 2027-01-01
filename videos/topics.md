@@ -36,9 +36,12 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 - [x] Wed 30 Dec: `precision-recall`: Precision and recall. Wrong: 99% accuracy means the model is great. Right: with rare cases a model that always says no is 99% accurate; precision and recall show it.
 - [x] Thu 31 Dec: `oauth`: OAuth login. Wrong: "Log in with Google" gives the app your Google password. Right: Google hands the app a limited token, and you can take it back.
 
+## January
+
+- [x] Fri 1 Jan: `decision-tree`: Decision trees. Wrong: a tree has to ask every question. Right: it asks the question that splits the data best first, and a deep tree overfits.
+
 ## Later
 
-- [ ] `decision-tree`: Decision trees. Wrong: a tree has to ask every question. Right: it asks the question that splits the data best first, and a deep tree overfits.
 - [ ] `threads-processes`: Threads and processes. Wrong: more threads always make it faster. Right: threads share memory and can trip over each other; processes are separate.
 - [ ] `websockets`: WebSockets. Wrong: a chat app asks the server for new messages every second. Right: one connection stays open and the server pushes messages the moment they come.
 - [ ] `activation-function`: Activation functions. Wrong: stacking more layers is enough. Right: without a non-linearity like ReLU, a hundred layers are the same as one.
