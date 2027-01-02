@@ -39,10 +39,10 @@ Each day's video takes the line with that day's date (Nepal time); see `DAILY.md
 ## January 2027
 
 - [x] Fri 1 Jan: `decision-tree`: Decision trees. Wrong: a tree has to ask every question. Right: it asks the question that splits the data best first, and a deep tree overfits.
+- [x] Sat 2 Jan: `threads-processes`: Threads and processes. Wrong: more threads always make it faster. Right: threads share memory and can trip over each other; processes are separate.
 
 ## Later
 
-- [ ] `threads-processes`: Threads and processes. Wrong: more threads always make it faster. Right: threads share memory and can trip over each other; processes are separate.
 - [ ] `websockets`: WebSockets. Wrong: a chat app asks the server for new messages every second. Right: one connection stays open and the server pushes messages the moment they come.
 - [ ] `activation-function`: Activation functions. Wrong: stacking more layers is enough. Right: without a non-linearity like ReLU, a hundred layers are the same as one.
 - [ ] `git-merge`: Git branches and merges. Wrong: a branch is a copy of the whole folder. Right: it is a pointer to a commit; merging joins two histories, and conflicts are where both changed the same lines.
